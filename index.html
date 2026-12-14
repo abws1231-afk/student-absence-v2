@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>متابعة غياب الطلاب</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+:root{
+  --ink:#16231f; --muted:#5d6e68; --line:#dbe4e0; --bg:#f2f5f3; --card:#ffffff;
+  --brand:#0b6b57; --brand-d:#074a3c; --brand-soft:#e1f1ec;
+  --abs:#c2392b; --abs-soft:#fbe6e3; --late:#b7791f; --late-soft:#fbf0d9;
+  --exc:#2c6cb0; --exc-soft:#e1ecf8; --ok:#2f7d5b; --ok-soft:#e8f4ee;
+  --wa:#1a9e55;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg);color:var(--ink);font-family:'IBM Plex Sans Arabic',system-ui,'Segoe UI',Tahoma,sans-serif;font-size:15px;line-height:1.55}
+body{margin:0;min-height:100vh}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,select,textarea{font-family:inherit;font-size:15px;color:var(--ink)}
+h1,h2,h3,h4,p{margin:0}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+main.wrap{padding-top:16px;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+.muted{color:var(--muted)}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.ic{flex:none;vertical-align:middle}
+
+/* header */
+.topbar{background:var(--brand-d);color:#fff;position:sticky;top:0;z-index:30;padding-top:env(safe-area-inset-top)}
+.logo{width:44px;height:44px;border-radius:10px;object-fit:contain;background:#fff;flex:none}
+.logo.ph{display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff}
+.hname{font-weight:700;font-size:17px;line-height:1.3}
+.hsub{font-size:12.5px;opacity:.85;display:flex;gap:8px;align-items:center}
+.demo{background:#f3d98b;color:#4a3500;border-radius:99px;padding:0 8px;font-size:11.5px;font-weight:600}
+.tabs-d{display:none;gap:4px}
+.tab{display:flex;align-items:center;gap:7px;padding:9px 13px;border-radius:10px;color:#d4e8e1;font-weight:500;font-size:14.5px}
+.tab:hover{background:rgba(255,255,255,.1)}
+.tab.on{background:#fff;color:var(--brand-d);font-weight:600}
+.bnav{position:fixed;bottom:0;left:0;right:0;z-index:40;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 2px;border-radius:10px;font-size:11.5px;color:var(--muted);font-weight:500}
+.bnav button.on{color:var(--brand);background:var(--brand-soft);font-weight:600}
+@media(min-width:768px){.tabs-d{display:flex}.bnav{display:none}main.wrap{padding-bottom:40px}}
+
+/* surfaces */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card+.card,.card+div,div+.card{margin-top:12px}
+.ctitle{font-weight:700;font-size:16.5px;display:flex;align-items:center;gap:8px}
+.pagehead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.pagehead h2{font-size:21px;font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:9px 15px;border-radius:10px;font-weight:600;font-size:14.5px;border:1px solid var(--line);background:#fff;color:var(--ink);text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:#b9c9c3;background:#f8faf9}
+.btn:focus-visible,.cell:focus-visible,.seg button:focus-visible,.tab:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #7ec8b3;outline-offset:1px}
+.btn-primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn-primary:hover{background:var(--brand-d);border-color:var(--brand-d)}
+.btn-danger{background:#fff;color:var(--abs);border-color:#efc3bd}
+.btn-danger:hover{background:var(--abs-soft);border-color:#e3a39a}
+.btn-danger.solid{background:var(--abs);color:#fff;border-color:var(--abs)}
+.btn-wa{background:var(--wa);border-color:var(--wa);color:#fff}
+.btn-wa:hover{background:#12803f;border-color:#12803f}
+.btn-wa.sent{background:#fff;color:var(--wa);border-color:#a9dcc0}
+.btn-wa[aria-disabled="true"]{background:#e6ebe9;border-color:#e6ebe9;color:#8a9893;pointer-events:none}
+.btn-sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn-lg{padding:12px 22px;font-size:16px;border-radius:12px}
+.iconbtn{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;color:var(--muted)}
+.iconbtn:hover{background:#eef2f0;color:var(--ink)}
+.iconbtn.del:hover{background:var(--abs-soft);color:var(--abs)}
+.input,.select,.textarea{width:100%;padding:9px 11px;border:1px solid #c9d6d1;border-radius:10px;background:#fff}
+.textarea{min-height:130px;resize:vertical;line-height:1.7}
+.lbl{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:4px}
+.fgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.fgrid2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 13px;border-radius:99px;border:1px solid var(--line);background:#fff;font-weight:600;font-size:13.5px;color:var(--muted)}
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.chip small{display:block;font-weight:500;font-size:11px;opacity:.85;line-height:1.2}
+.daychip{min-width:74px;text-align:center;border-radius:12px;padding:6px 10px}
+.pchip{min-width:44px;text-align:center;padding:7px 0}
+.notice{border:1px dashed #d1b25d;background:#fff8e3;color:#6b5210;border-radius:12px;padding:14px;margin-top:12px}
+.empty{text-align:center;padding:38px 16px;color:var(--muted)}
+.empty h3{color:var(--ink);font-size:17px;margin-bottom:4px}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600}
+.pill.a{background:var(--abs-soft);color:var(--abs)}.pill.l{background:var(--late-soft);color:var(--late)}
+.pill.e{background:var(--exc-soft);color:var(--exc)}.pill.p{background:var(--ok-soft);color:var(--ok)}
+.pill.n{background:#eef2f0;color:var(--muted)}
+
+/* attendance */
+.arow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.arow:last-child{border-bottom:0}
+.num{width:26px;height:26px;border-radius:8px;background:#eef2f0;color:var(--muted);display:grid;place-items:center;font-size:12.5px;font-weight:600;flex:none}
+.sname{font-weight:600}
+.seg{display:flex;gap:4px;background:#eef2f0;padding:3px;border-radius:12px}
+.seg button{min-width:60px;padding:8px 9px;border-radius:9px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg button.on-p{background:var(--ok);color:#fff}.seg button.on-a{background:var(--abs);color:#fff}
+.seg button.on-l{background:var(--late);color:#fff}.seg button.on-e{background:var(--exc);color:#fff}
+.strip{display:inline-flex;gap:3px;margin-top:3px}
+.sp{width:19px;height:19px;border-radius:5px;display:grid;place-items:center;font-size:10.5px;font-style:normal;font-weight:600;background:#eef2f0;color:#8a9893}
+.sp.s-a{background:var(--abs);color:#fff}.sp.s-l{background:var(--late);color:#fff}.sp.s-e{background:var(--exc);color:#fff}
+.sp.cur{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--brand)}
+.gridwrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.agrid{border-collapse:separate;border-spacing:0;width:100%;min-width:600px}
+.agrid th{background:#f5f8f7;font-size:12.5px;color:var(--muted);padding:8px 4px;font-weight:600;border-bottom:1px solid var(--line);white-space:nowrap}
+.agrid td{padding:5px 3px;text-align:center;border-bottom:1px solid #eef2f0}
+.agrid tr:last-child td{border-bottom:0}
+.scol{position:sticky;right:0;background:#fff;z-index:2;text-align:right!important;padding:6px 10px!important;min-width:170px;border-left:1px solid var(--line)}
+.agrid th.scol{background:#f5f8f7}
+.cell{width:38px;height:38px;border-radius:10px;display:inline-grid;place-items:center;border:1px solid var(--line);color:#c0cdc8;background:#fff}
+.cell.s-a{background:var(--abs);border-color:var(--abs);color:#fff}
+.cell.s-l{background:var(--late);border-color:var(--late);color:#fff}
+.cell.s-e{background:var(--exc);border-color:var(--exc);color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted);margin-top:10px}
+.savebar{position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:20;margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 6px 24px rgba(8,40,32,.12)}
+@media(min-width:768px){.savebar{bottom:14px}}
+
+/* log rows */
+.lrow{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px 4px;border-bottom:1px solid var(--line)}
+.lrow:last-child{border-bottom:0}
+.lmain{flex:1 1 240px;min-width:0}
+.lmeta{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted)}
+
+/* reports */
+.kgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.kpi{border:1px solid var(--line);background:#fff;border-radius:14px;padding:13px 14px}
+.kpi .k{font-size:13px;color:var(--muted);font-weight:500}
+.kpi .v{font-size:25px;font-weight:700;line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12.5px;color:var(--muted)}
+.kpi.bad .v{color:var(--abs)}.kpi.good .v{color:var(--ok)}
+.cgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));margin-top:12px}
+.cbox{height:270px;position:relative;margin-top:8px}
+.tblwrap{overflow-x:auto}
+table.t{width:100%;border-collapse:collapse;font-size:14px}
+table.t th{background:#f5f8f7;color:var(--muted);font-weight:600;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t td{padding:8px 10px;border-bottom:1px solid #eef2f0;vertical-align:middle}
+table.t td.n,table.t th.n{font-variant-numeric:tabular-nums}
+
+/* students */
+.drop{border:2px dashed #b4cbc3;background:#f7fbf9;border-radius:14px;padding:18px;text-align:center;cursor:pointer}
+.drop.over{background:var(--brand-soft);border-color:var(--brand)}
+.drop p{color:var(--muted);font-size:13.5px;margin-top:2px}
+
+/* modal / toast */
+.mback{position:fixed;inset:0;background:rgba(10,25,20,.5);z-index:60;display:flex;align-items:flex-end;justify-content:center;padding:0}
+.modal{background:#fff;width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;border-radius:18px 18px 0 0}
+.modal.wide{max-width:760px}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.mhead h3{font-size:17px;font-weight:700}
+.mbody{padding:16px;overflow:auto}
+.mfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+@media(min-width:640px){.mback{align-items:center;padding:20px}.modal{border-radius:18px}}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:90;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:92vw}
+.toast{background:#16231f;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast.err{background:var(--abs)}
+@media(min-width:768px){#toast{bottom:28px}}
+.warabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 4px;border-bottom:1px solid var(--line)}
+.warabs:last-child{border-bottom:0}
+.preview{background:#f5f8f7;border:1px solid var(--line);border-radius:12px;padding:12px;white-space:pre-wrap;font-size:14px;line-height:1.8}
+
+/* print */
+#printArea{display:none}
+.ph-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid #222;padding-bottom:8px;margin-bottom:10px}
+.ph-head img{width:56px;height:56px;object-fit:contain}
+.ptable{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0 14px}
+.ptable th,.ptable td{border:1px solid #444;padding:4px 6px;text-align:right}
+.ptable th{background:#e9eeec}
+@media print{
+  html,body{background:#fff!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;color:#000}
+  @page{size:A4;margin:12mm}
+}
+</style>
+</head>
+<body>
+<div id="hdr" class="topbar"></div>
+<main id="main" class="wrap"></main>
+<nav id="bnav" class="bnav" aria-label="التنقل"></nav>
+<div id="modalRoot"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="printArea" dir="rtl"></div>
+<noscript><p style="padding:20px">يتطلب هذا التطبيق تفعيل JavaScript.</p></noscript>
+
+<script>
+(function(){
+'use strict';
+
+/* ======================= أدوات مساعدة ======================= */
+const $=(s,r)=>(r||document).querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+const STNAME={p:'حاضر',a:'غائب',l:'متأخر',e:'مستأذن'};
+const SEG=[['p','حاضر'],['a','غائب'],['l','متأخر'],['e','مستأذن']];
+const p2=n=>String(n).padStart(2,'0');
+const fmt=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const parse=s=>{const a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2]);};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return fmt(d);};
+const dowOf=s=>parse(s).getDay();
+const weekStart=s=>addDays(s,-dowOf(s));
+const isSchool=s=>dowOf(s)<=4;
+const dayName=s=>DAYS[dowOf(s)];
+const fmtAr=s=>{const d=parse(s);return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();};
+const hijri=s=>{try{return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'long',year:'numeric'}).format(parse(s));}catch(e){return '';}};
+const timeAr=ts=>{try{return new Date(ts).toLocaleTimeString('ar-SA-u-nu-latn',{hour:'2-digit',minute:'2-digit'});}catch(e){return '';}};
+const uid=()=>'i'+Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-3);
+const latin=s=>String(s==null?'':s).replace(/[٠-٩]/g,d=>d.charCodeAt(0)-0x660).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-0x6F0);
+const normAr=s=>latin(s).replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase();
+const classKey=s=>normAr(s).replace(/\s*[\/\-]\s*/g,'/');
+const cleanPhone=raw=>{let d=latin(raw).replace(/\D/g,'');if(d.indexOf('00966')===0)d=d.slice(5);else if(d.indexOf('966')===0&&d.length===12)d=d.slice(3);if(d.length===9&&d[0]==='5')d='0'+d;return d;};
+function waNumber(raw){
+  let d=latin(raw).replace(/\D/g,'');
+  if(!d)return '';
+  if(d.indexOf('00')===0)d=d.slice(2);
+  const cc=(S.school.cc||'966').replace(/\D/g,'');
+  if(d.indexOf(cc)===0&&d.length>=cc.length+8)return d;
+  if(d[0]==='0')return cc+d.slice(1);
+  if(d.length===9&&d[0]==='5')return cc+d;
+  return d.length>=8?d:'';
+}
+function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* أيقونات */
+const P={
+ check:'<path d="M20 6 9 17l-5-5"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ doc:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+ users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+ clipboard:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2M9 14l2 2 4-4"/>',
+ list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+ chart:'<path d="M3 3v18h18"/><path d="M7 15v3M12 9v9M17 5v13"/>',
+ settings:'<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+ upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
+ download:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+ printer:'<path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+ wa:'<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 21l1.9-5.5A8.5 8.5 0 1 1 21 11.5z"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
+ edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+ trash:'<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+ school:'<path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6M12 10h.01"/>',
+ copy:'<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+ phone:'<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
+ send:'<path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/>'
+};
+const ic=(n,s)=>'<svg class="ic" width="'+(s||18)+'" height="'+(s||18)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+P[n]+'</svg>';
+const STIC={p:'check',a:'x',l:'clock',e:'doc'};
+
+/* ======================= البيانات ======================= */
+const STORE_KEY='absence-manager-v1';
+const DEFAULT_TPL='السلام عليكم ورحمة الله وبركاته\nولي أمر الطالب: {student}\nنفيدكم بأن ابنكم غاب يوم {day} الموافق {date} {periods} ({class}).\nنأمل التكرم بالتواصل مع إدارة المدرسة وتزويدنا بسبب الغياب.\nمع التحية،\n{school}';
+let S=load();
+
+function load(){
+  try{const r=localStorage.getItem(STORE_KEY);if(r){const o=JSON.parse(r);if(o&&o.school&&Array.isArray(o.classes)&&Array.isArray(o.students)){o.att=o.att||{};o.saved=o.saved||{};o.sent=o.sent||{};return o;}}}catch(e){}
+  const s=seed();try{localStorage.setItem(STORE_KEY,JSON.stringify(s));}catch(e){}return s;
+}
+function persist(){try{localStorage.setItem(STORE_KEY,JSON.stringify(S));}catch(e){toast('تعذر الحفظ على الجهاز (التخزين ممتلئ أو معطّل)','err');}}
+
+function seed(){
+  const rnd=mulberry(20261213);
+  const FN=['عبدالله','محمد','فهد','سلطان','خالد','ناصر','سعود','تركي','فيصل','بندر','ريان','يوسف','أحمد','عمر','زياد','مشاري','راكان','نواف','حمد','عبدالعزيز','ماجد','طلال','سعد','وليد','إبراهيم','عبدالرحمن','صالح','منصور','مازن','أنس','لؤي','حسن'];
+  const FM=['العتيبي','القحطاني','الحربي','الدوسري','الشهري','الغامدي','الزهراني','المطيري','السبيعي','العنزي','الشمري','البقمي','الأحمري','العمري','الجهني','الرشيدي'];
+  const classes=[{id:'c1',name:'الأول متوسط / 1'},{id:'c2',name:'الأول متوسط / 2'},{id:'c3',name:'الثاني متوسط / 1'},{id:'c4',name:'الثالث متوسط / 1'}];
+  const students=[];
+  for(let i=0;i<32;i++){
+    students.push({id:'s'+(i+1),name:FN[i]+' '+FN[(i*7+3)%32]+' '+FM[i%16],
+      nid:String(1000000000+Math.floor(rnd()*899999999)),classId:classes[Math.floor(i/8)].id,
+      phone:'05'+String(10000000+Math.floor(rnd()*89999999))});
+  }
+  const heavy={};[3,11,19,26].forEach(i=>heavy['s'+i]=1);
+  const att={},saved={};
+  let d=fmt(new Date()),n=0;
+  while(n<10){d=addDays(d,-1);if(!isSchool(d))continue;n++;
+    att[d]={};saved[d]={};
+    classes.forEach(c=>{
+      saved[d][c.id]=new Date(parse(d).getTime()+12.5*3600000).getTime();
+      students.filter(s=>s.classId===c.id).forEach(s=>{
+        const k=heavy[s.id]?2.4:1,r=rnd(),m={};
+        if(r<0.06*k){for(let p=1;p<=7;p++)m[p]='a';}
+        else if(r<0.085*k){for(let p=1;p<=7;p++)m[p]='e';}
+        else if(r<0.15*k){m[1]='l';}
+        else if(r<0.19*k){const a=3+Math.floor(rnd()*5);m[a]='a';if(rnd()<.5&&a<7)m[a+1]='a';}
+        if(Object.keys(m).length){(att[d][c.id]=att[d][c.id]||{})[s.id]=m;}
+      });
+    });
+  }
+  return {school:{name:'مدرسة النخبة المتوسطة',stage:'المتوسطة',year:'1448 هـ',manager:'أ. عبدالله الحربي',logo:'',cc:'966',tpl:DEFAULT_TPL,demo:true},
+    classes,students,att,saved,sent:{}};
+}
+
+/* وصول للبيانات */
+const classById=id=>S.classes.find(c=>c.id===id);
+const className=id=>{const c=classById(id);return c?c.name:'بدون فصل';};
+const studentById=id=>S.students.find(s=>s.id===id);
+const byAr=(a,b)=>a.localeCompare(b,'ar');
+const studentsOf=cid=>S.students.filter(s=>s.classId===cid).sort((a,b)=>byAr(a.name,b.name));
+function getMarks(date,cid,sid){return (S.att[date]&&S.att[date][cid]&&S.att[date][cid][sid])||null;}
+function setMark(date,cid,sid,p,v){
+  if(!v||v==='p'){
+    const o=getMarks(date,cid,sid);
+    if(o){delete o[p];
+      if(!Object.keys(o).length){delete S.att[date][cid][sid];
+        if(!Object.keys(S.att[date][cid]).length){delete S.att[date][cid];
+          if(!Object.keys(S.att[date]).length)delete S.att[date];}}}
+  }else{
+    S.att[date]=S.att[date]||{};S.att[date][cid]=S.att[date][cid]||{};S.att[date][cid][sid]=S.att[date][cid][sid]||{};
+    S.att[date][cid][sid][p]=v;
+  }
+}
+function setDayMarks(date,cid,sid,v){for(let p=1;p<=7;p++)setMark(date,cid,sid,p,v);}
+
+/* ======================= واجهة: الحالة ======================= */
+function defaultDay(){let d=new Date();while(d.getDay()>4)d.setDate(d.getDate()-1);return fmt(d);}
+function latestRecorded(){const ks=Object.keys(S.att).filter(k=>Object.keys(S.att[k]).length).sort();return ks.length?ks[ks.length-1]:defaultDay();}
+const NAV=[{id:'attendance',label:'رصد الغياب',icon:'clipboard'},{id:'log',label:'حصر الغياب',icon:'list'},{id:'reports',label:'التقارير',icon:'chart'},{id:'students',label:'الطلاب',icon:'users'},{id:'settings',label:'الإعدادات',icon:'settings'}];
+const ui={view:'attendance',
+  att:{date:defaultDay(),classId:'',mode:'period',period:1,q:''},
+  log:{date:latestRecorded(),all:false,day:'',classId:'',period:'',status:'a',q:''},
+  rep:{preset:'all',from:'',to:''},
+  stu:{classId:'',q:''},
+  modal:null,confirmCb:null};
+const charts={};
+let repStats=null,logRows=[];
+
+function ensureIds(){
+  const ids=S.classes.map(c=>c.id);
+  if(!ids.includes(ui.att.classId))ui.att.classId=ids[0]||'';
+  if(ui.log.classId&&!ids.includes(ui.log.classId))ui.log.classId='';
+  if(ui.stu.classId&&ui.stu.classId!=='none'&&!ids.includes(ui.stu.classId))ui.stu.classId='';
+}
+
+/* ======================= إشعارات ونوافذ ======================= */
+function toast(msg,type){
+  const el=document.createElement('div');el.className='toast'+(type==='err'?' err':'');el.textContent=msg;
+  $('#toast').appendChild(el);setTimeout(()=>{el.style.transition='opacity .3s';el.style.opacity='0';setTimeout(()=>el.remove(),320);},2600);
+}
+function downloadBlob(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+function needXlsx(){if(typeof XLSX==='undefined'){toast('تعذر تحميل مكتبة Excel. تأكد من الاتصال بالإنترنت ثم أعد تحميل الصفحة.','err');return false;}return true;}
+function shell(title,body,foot,wide){
+  return '<div class="mback" data-act="mclose"><div class="modal'+(wide?' wide':'')+'" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="mhead"><h3>'+esc(title)+'</h3><button class="iconbtn" data-act="mclose" aria-label="إغلاق">'+ic('x')+'</button></div><div class="mbody">'+body+'</div>'+(foot?'<div class="mfoot">'+foot+'</div>':'')+'</div></div>';
+}
+function closeModal(){ui.modal=null;$('#modalRoot').innerHTML='';}
+function openModal(m){ui.modal=m;renderModal();const f=$('#modalRoot input:not([type=file]):not([type=radio]),#modalRoot select');if(f&&m.type!=='wa'&&m.type!=='imp')f.focus();}
+function confirmBox(o){ui.confirmCb=o.cb;openModal({type:'confirm',title:o.title,text:o.text,ok:o.ok||'تأكيد',danger:o.danger});}
+
+/* ======================= رسائل واتساب ======================= */
+function periodsText(ps){if(ps.length===7)return 'عن جميع حصص اليوم';if(ps.length===1)return 'عن الحصة '+ps[0];return 'عن الحصص: '+ps.join('، ');}
+function buildMsg(st,date,cid,ps){
+  const map={guardian:st.guardian||'',school:S.school.name||'',student:st.name,class:className(cid),day:dayName(date),date:fmtAr(date),periods:periodsText(ps)};
+  return (S.school.tpl||DEFAULT_TPL).replace(/\{(\w+)\}/g,(m,k)=>Object.prototype.hasOwnProperty.call(map,k)?map[k]:m);
+}
+function waLink(st,date,cid,ps){const n=waNumber(st.phone);if(!n)return '';return 'https://wa.me/'+n+'?text='+encodeURIComponent(buildMsg(st,date,cid,ps));}
+function absentList(date,cid,scope,period){
+  const out=[];
+  studentsOf(cid).forEach(s=>{const m=getMarks(date,cid,s.id)||{};const ps=[];
+    for(let p=1;p<=7;p++)if(m[p]==='a'&&(scope==='day'||p===period))ps.push(p);
+    if(ps.length)out.push({s:s,ps:ps});});
+  return out;
+}
+const sentKey=(date,cid,sid)=>date+'|'+cid+'|'+sid;
+function buildSummary(date,cid,scope,period){
+  const list=absentList(date,cid,scope,period);
+  const head=(S.school.name||'')+'\nغياب '+className(cid)+'\n'+dayName(date)+' '+fmtAr(date)+(scope==='period'?' - الحصة '+period:'')+'\nعدد الغائبين: '+list.length+'\n';
+  return head+'\n'+list.map((x,i)=>(i+1)+'. '+x.s.name+(scope==='day'?' ('+(x.ps.length===7?'طوال اليوم':'ح '+x.ps.join('، '))+')':'')).join('\n');
+}
+function waSummaryLink(txt){return 'https://wa.me/?text='+encodeURIComponent(txt);}
+function fallbackCopy(t){try{const a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return !!ok;}catch(e){return false;}}
+function copyText(t){
+  if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true,()=>fallbackCopy(t));
+  return Promise.resolve(fallbackCopy(t));
+}
+
+/* ======================= الهيكل العام ======================= */
+function renderHeader(){
+  const sc=S.school;
+  $('#hdr').innerHTML='<div class="wrap flex items-center gap-3" style="padding-top:10px;padding-bottom:10px">'+
+    (sc.logo?'<img class="logo" src="'+esc(sc.logo)+'" alt="شعار المدرسة">':'<div class="logo ph">'+ic('school',24)+'</div>')+
+    '<div class="min-w-0 flex-1"><div class="hname truncate">'+esc(sc.name||'اسم المدرسة')+'</div><div class="hsub"><span class="truncate">'+esc([sc.stage,sc.year].filter(Boolean).join(' · '))+'</span>'+(sc.demo?'<span class="demo">بيانات تجريبية</span>':'')+'</div></div>'+
+    '<nav class="tabs-d" aria-label="الأقسام">'+NAV.map(n=>'<button class="tab'+(ui.view===n.id?' on':'')+'" data-act="go" data-v="'+n.id+'">'+ic(n.icon)+'<span>'+n.label+'</span></button>').join('')+'</nav></div>';
+  $('#bnav').innerHTML=NAV.map(n=>'<button class="'+(ui.view===n.id?'on':'')+'" data-act="go" data-v="'+n.id+'">'+ic(n.icon,20)+'<span>'+n.label+'</span></button>').join('');
+  document.title=(sc.name?sc.name+' - ':'')+'متابعة غياب الطلاب';
+}
+const VIEWS={attendance:attHTML,log:logHTML,reports:repHTML,students:stuHTML,settings:setHTML};
+function render(){
+  ensureIds();renderHeader();
+  $('#main').innerHTML=VIEWS[ui.view]();
+  if(ui.view==='reports')drawCharts();
+}
+function emptyBox(t,s,btn){return '<div class="card empty"><h3>'+t+'</h3><p>'+s+'</p>'+(btn?'<div style="margin-top:14px">'+btn+'</div>':'')+'</div>';}
+const goBtn=(v,l)=>'<button class="btn btn-primary" data-act="go" data-v="'+v+'">'+l+'</button>';
+
+/* ======================= رصد الغياب ======================= */
+function attHTML(){
+  const A=ui.att;
+  if(!S.classes.length)return emptyBox('لا توجد فصول بعد','أضف الفصول الدراسية من الإعدادات ثم استورد الطلاب.',goBtn('settings','فتح الإعدادات'));
+  const ws=weekStart(A.date);
+  let h='<div class="pagehead"><h2>رصد الغياب اليومي</h2><span class="muted text-sm">'+esc(dayName(A.date))+' '+esc(fmtAr(A.date))+(hijri(A.date)?' · '+esc(hijri(A.date)):'')+'</span></div>';
+  h+='<div class="card"><div class="chips" style="margin-bottom:12px">';
+  for(let i=0;i<5;i++){const dt=addDays(ws,i);h+='<button class="chip daychip'+(dt===A.date?' on':'')+'" data-act="attday" data-date="'+dt+'">'+DAYS[i]+'<small>'+parse(dt).getDate()+' '+MONTHS[parse(dt).getMonth()]+'</small></button>';}
+  h+='</div><div class="fgrid"><div><label class="lbl" for="attDate">التاريخ</label><input class="input" type="date" id="attDate" value="'+A.date+'" data-chg="attDate"></div>'+
+    '<div><label class="lbl" for="attClass">الفصل</label><select class="select" id="attClass" data-chg="attClass">'+S.classes.map(c=>'<option value="'+c.id+'"'+(c.id===A.classId?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>'+
+    '<div><label class="lbl" for="attQ">بحث عن طالب</label><input class="input" type="search" id="attQ" placeholder="اكتب جزءاً من الاسم" value="'+esc(A.q)+'" data-inp="attQ"></div></div>'+
+    '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px"><div class="chips"><button class="chip'+(A.mode==='period'?' on':'')+'" data-act="attmode" data-m="period">رصد حصة محددة</button><button class="chip'+(A.mode==='day'?' on':'')+'" data-act="attmode" data-m="day">جدول اليوم (7 حصص)</button></div>';
+  if(A.mode==='period'){h+='<div class="chips" aria-label="الحصة">';for(let p=1;p<=7;p++)h+='<button class="chip pchip'+(A.period===p?' on':'')+'" data-act="attperiod" data-p="'+p+'" aria-label="الحصة '+p+'">'+p+'</button>';h+='</div>';}
+  h+='</div></div><div id="attBody">'+attBodyHTML()+'</div>';
+  return h;
+}
+function attBodyHTML(){
+  const A=ui.att,date=A.date,cid=A.classId;
+  if(!isSchool(date))return '<div class="notice"><b>'+dayName(date)+'</b> إجازة أسبوعية. اختر يوماً من الأحد إلى الخميس.</div>';
+  const all=studentsOf(cid);
+  if(!all.length)return emptyBox('لا يوجد طلاب في هذا الفصل','أضف طلاباً يدوياً أو استوردهم من ملف Excel.',goBtn('students','فتح قسم الطلاب'));
+  const q=normAr(A.q),list=q?all.filter(s=>normAr(s.name).includes(q)):all;
+  const c={p:0,a:0,l:0,e:0};
+  all.forEach(s=>{const m=getMarks(date,cid,s.id)||{};
+    if(A.mode==='period'){c[m[A.period]||'p']++;}
+    else{const v=Object.values(m);c[v.includes('a')?'a':v.includes('e')?'e':v.includes('l')?'l':'p']++;}});
+  const suffix=A.mode==='period'?' في الحصة '+A.period:' خلال اليوم';
+  let h='<div class="card" style="margin-top:12px"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px"><div style="display:flex;flex-wrap:wrap;gap:6px"><span class="pill p">حاضر '+c.p+'</span><span class="pill a">غائب '+c.a+'</span><span class="pill l">متأخر '+c.l+'</span><span class="pill e">مستأذن '+c.e+'</span><span class="pill n">'+all.length+' طالب'+suffix+'</span></div><button class="btn btn-sm" data-act="allPresent">'+ic('check',15)+(A.mode==='period'?'الكل حاضر':'مسح غياب اليوم')+'</button></div>';
+  if(!list.length)h+='<div class="empty">لا نتائج مطابقة للبحث.</div>';
+  else if(A.mode==='period'){
+    list.forEach((s,i)=>{const m=getMarks(date,cid,s.id),cur=(m&&m[A.period])||'p';
+      h+='<div class="arow"><div class="flex items-center gap-2 min-w-0" style="flex:1 1 220px"><span class="num">'+(all.indexOf(s)+1)+'</span><div class="min-w-0"><div class="sname">'+esc(s.name)+'</div>'+strip(m,A.period)+'</div></div><div class="seg" role="group" aria-label="حالة '+esc(s.name)+'">'+
+        SEG.map(x=>'<button data-act="setp" data-sid="'+s.id+'" data-st="'+x[0]+'" class="'+(cur===x[0]?'on-'+x[0]:'')+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>').join('')+'</div></div>';});
+  }else{
+    h+='<div class="gridwrap"><table class="agrid"><thead><tr><th class="scol">الطالب</th>';
+    for(let p=1;p<=7;p++)h+='<th>ح'+p+'</th>';
+    h+='<th>اليوم كله</th></tr></thead><tbody>';
+    list.forEach(s=>{const m=getMarks(date,cid,s.id)||{},allAbs=[1,2,3,4,5,6,7].every(p=>m[p]==='a');
+      h+='<tr><td class="scol"><div class="sname">'+esc(s.name)+'</div></td>';
+      for(let p=1;p<=7;p++){const v=m[p]||'p';h+='<td><button class="cell s-'+v+'" data-act="cell" data-sid="'+s.id+'" data-p="'+p+'" aria-label="'+esc(s.name)+' الحصة '+p+': '+STNAME[v]+'">'+ic(STIC[v],16)+'</button></td>';}
+      h+='<td><button class="btn btn-sm '+(allAbs?'btn-danger solid':'btn-danger')+'" data-act="fullday" data-sid="'+s.id+'">غائب</button></td></tr>';});
+    h+='</tbody></table></div><div class="legend"><span>اضغط الخلية للتبديل:</span><span class="pill p">'+ic('check',13)+'حاضر</span><span class="pill a">'+ic('x',13)+'غائب</span><span class="pill l">'+ic('clock',13)+'متأخر</span><span class="pill e">'+ic('doc',13)+'مستأذن</span></div>';
+  }
+  h+='</div>';
+  const sv=S.saved[date]&&S.saved[date][cid];
+  h+='<div class="savebar"><div class="text-sm muted">'+(sv?'<b style="color:var(--ok)">'+ic('check',15)+' تم الحفظ '+timeAr(sv)+'</b>':'التعديلات تُخزَّن تلقائياً على هذا الجهاز. اضغط «حفظ» لاعتماد الرصد وإرسال الغائبين.')+'</div><button class="btn btn-primary btn-lg" data-act="saveClass">'+ic('check',19)+'حفظ رصد الفصل</button></div>';
+  return h;
+}
+function strip(m,cur){let h='<span class="strip">';for(let p=1;p<=7;p++){const v=(m&&m[p])||'p';h+='<i class="sp s-'+v+(cur===p?' cur':'')+'" title="الحصة '+p+': '+STNAME[v]+'">'+p+'</i>';}return h+'</span>';}
+function refreshAttBody(){const el=$('#attBody');if(el)el.innerHTML=attBodyHTML();}
+
+/* نافذة واتساب بعد الحفظ */
+function waModalHTML(m){
+  const list=absentList(m.date,m.classId,m.scope,m.period);
+  const sentN=list.filter(x=>S.sent[sentKey(m.date,m.classId,x.s.id)]).length;
+  let body='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px"><div class="muted text-sm">'+esc(className(m.classId))+' · '+esc(dayName(m.date))+' '+esc(fmtAr(m.date))+'</div><div class="chips"><button class="chip'+(m.scope==='period'?' on':'')+'" data-act="waScope" data-s="period">الحصة '+m.period+' فقط</button><button class="chip'+(m.scope==='day'?' on':'')+'" data-act="waScope" data-s="day">كل حصص اليوم</button></div></div>';
+  if(!list.length)body+='<div class="empty">لا يوجد غائبون ضمن هذا النطاق.</div>';
+  else{
+    body+='<div class="card" style="background:#f7fbf9;margin-top:0;margin-bottom:12px"><div class="ctitle" style="font-size:15px">'+ic('copy',17)+'قائمة الغائبين (إجمالية)</div><div class="preview" style="margin:8px 0;max-height:190px;overflow:auto">'+esc(buildSummary(m.date,m.classId,m.scope,m.period))+'</div><button class="btn btn-wa btn-lg" data-act="waSummary" style="width:100%">'+ic('wa',19)+'نسخ الأسماء وفتح واتساب لاختيار الرقم</button></div>'+
+      '<p class="text-sm" style="margin-bottom:6px"><b>أو أرسل لكل ولي أمر على حدة:</b> '+list.length+' طالب · تم الإرسال لـ <b>'+sentN+'</b></p>';
+    list.forEach(x=>{const k=sentKey(m.date,m.classId,x.s.id),link=waLink(x.s,m.date,m.classId,x.ps),done=!!S.sent[k];
+      body+='<div class="warabs"><div class="min-w-0" style="flex:1 1 200px"><div class="sname">'+esc(x.s.name)+'</div><div class="muted text-sm">'+(x.s.phone?ic('phone',13)+' <span class="ltr">'+esc(x.s.phone)+'</span>':'<span style="color:var(--abs)">لا يوجد رقم جوال لولي الأمر</span>')+' · '+esc(periodsText(x.ps).replace('عن ',''))+'</div></div>'+
+        (link?'<a class="btn btn-wa btn-sm'+(done?' sent':'')+'" href="'+link+'" target="_blank" rel="noopener" data-act="markSent" data-key="'+esc(k)+'">'+ic('wa',16)+(done?'أُرسلت · إعادة':'إرسال واتساب')+'</a>':'<span class="btn btn-wa btn-sm" aria-disabled="true">'+ic('wa',16)+'لا يوجد رقم</span>')+'</div>';});
+  }
+  const foot='<button class="btn btn-wa" data-act="sendNext"'+(list.length?'':' disabled')+'>'+ic('send',16)+'إرسال للجميع تباعاً</button><button class="btn" data-act="copyAll">'+ic('copy',16)+'نسخ كل الرسائل</button><button class="btn" data-act="mclose" style="margin-inline-start:auto">إغلاق</button>';
+  return shell('الغائبون وإرسال واتساب',body+'<p class="muted" style="font-size:12.5px;margin-top:10px">المتصفح يسمح بفتح محادثة واحدة لكل ضغطة، لذلك زر «إرسال للجميع تباعاً» يفتح الطالب التالي في كل مرة. يمكنك تعديل نص الرسالة من الإعدادات.</p>',foot,true);
+}
+
+/* ======================= حصر الغياب ======================= */
+function logHTML(){
+  const f=ui.log;
+  let h='<div class="pagehead"><h2>حصر الغياب</h2><div class="chips"><button class="btn btn-sm" data-act="logXlsx">'+ic('download',15)+'Excel</button><button class="btn btn-sm" data-act="logCsv">'+ic('download',15)+'CSV</button><button class="btn btn-sm" data-act="logPrint">'+ic('printer',15)+'طباعة / PDF</button></div></div>';
+  h+='<div class="card"><div class="fgrid">'+
+   '<div><label class="lbl" for="lgDate">التاريخ</label><input class="input" type="date" id="lgDate" value="'+f.date+'" data-chg="lgDate"'+(f.all?' disabled':'')+'></div>'+
+   '<div><label class="lbl" for="lgDay">اليوم</label><select class="select" id="lgDay" data-chg="lgDay"><option value="">كل الأيام</option>'+DAYS.slice(0,5).map((d,i)=>'<option value="'+i+'"'+(f.day===String(i)?' selected':'')+'>'+d+'</option>').join('')+'</select></div>'+
+   '<div><label class="lbl" for="lgClass">الفصل</label><select class="select" id="lgClass" data-chg="lgClass"><option value="">كل الفصول</option>'+S.classes.map(c=>'<option value="'+c.id+'"'+(f.classId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div>'+
+   '<div><label class="lbl" for="lgPeriod">الحصة</label><select class="select" id="lgPeriod" data-chg="lgPeriod"><option value="">كل الحصص</option>'+[1,2,3,4,5,6,7].map(p=>'<option value="'+p+'"'+(f.period===String(p)?' selected':'')+'>الحصة '+p+'</option>').join('')+'</select></div>'+
+   '<div><label class="lbl" for="lgStatus">الحالة</label><select class="select" id="lgStatus" data-chg="lgStatus">'+[['a','غائب'],['l','متأخر'],['e','مستأذن'],['','كل الحالات']].map(x=>'<option value="'+x[0]+'"'+(f.status===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></div>'+
+   '<div><label class="lbl" for="lgQ">بحث بالاسم</label><input class="input" type="search" id="lgQ" value="'+esc(f.q)+'" placeholder="اسم الطالب" data-inp="lgQ"></div></div>'+
+   '<label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px"><input type="checkbox" id="lgAll" data-chg="lgAll"'+(f.all?' checked':'')+'> عرض كل التواريخ المسجلة (تجاهل التاريخ المحدد)</label></div>'+
+   '<div id="logBody">'+logBodyHTML()+'</div>';
+  return h;
+}
+function computeLog(){
+  const f=ui.log,out=[],q=normAr(f.q);
+  Object.keys(S.att).forEach(date=>{
+    if(!f.all&&date!==f.date)return;
+    if(f.day!==''&&String(dowOf(date))!==f.day)return;
+    Object.keys(S.att[date]).forEach(cid=>{
+      if(f.classId&&cid!==f.classId)return;if(!classById(cid))return;
+      Object.keys(S.att[date][cid]).forEach(sid=>{
+        const st=studentById(sid);if(!st)return;if(q&&!normAr(st.name).includes(q))return;
+        const m=S.att[date][cid][sid];let ok=false;
+        for(let p=1;p<=7;p++){if(f.period&&+f.period!==p)continue;const v=m[p];if(!v)continue;if(!f.status||v===f.status){ok=true;break;}}
+        if(ok)out.push({date:date,cid:cid,st:st,m:m});});});});
+  out.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(byAr(className(a.cid),className(b.cid))||byAr(a.st.name,b.st.name)));
+  return out;
+}
+function logBodyHTML(){
+  logRows=computeLog();const f=ui.log;
+  const studs=new Set(logRows.map(r=>r.st.id));
+  let periods=0;logRows.forEach(r=>{for(let p=1;p<=7;p++){if(f.period&&+f.period!==p)continue;const v=r.m[p];if(v&&(!f.status||v===f.status))periods++;}});
+  let h='<div class="card" style="margin-top:12px"><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px"><span class="pill n">'+logRows.length+' سجل</span><span class="pill a">'+studs.size+' طالب</span><span class="pill n">'+periods+' حصة</span></div>';
+  if(!logRows.length)return h+'<div class="empty"><h3>لا توجد سجلات مطابقة</h3><p>غيّر التاريخ أو الفلاتر، أو فعّل «عرض كل التواريخ المسجلة».</p></div></div>';
+  const cc={};logRows.forEach(r=>{cc[r.cid]=(cc[r.cid]||0)+1;});
+  const cids=Object.keys(cc).sort((a,b)=>byAr(className(a),className(b)));
+  h+='<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0 10px;border-bottom:1px solid var(--line)"><span class="text-sm" style="font-weight:600">إرسال الحصر عبر واتساب في رسالة واحدة:</span>'+
+    cids.map(c=>'<button class="btn btn-wa btn-sm" data-act="logWa" data-cid="'+c+'">'+ic('wa',15)+esc(className(c))+' ('+cc[c]+')</button>').join('')+
+    (cids.length>1?'<button class="btn btn-sm" data-act="logWa" data-cid="">'+ic('wa',15)+'كل الفصول</button>':'')+'</div>';
+  logRows.slice(0,400).forEach(r=>{
+    const abs=[];for(let p=1;p<=7;p++)if(r.m[p]==='a')abs.push(p);
+    const link=abs.length?waLink(r.st,r.date,r.cid,abs):'',k=sentKey(r.date,r.cid,r.st.id),done=!!S.sent[k];
+    h+='<div class="lrow"><div class="lmain"><div class="sname">'+esc(r.st.name)+'</div><div class="lmeta"><span>'+esc(className(r.cid))+'</span><span>'+esc(dayName(r.date))+' '+esc(fmtAr(r.date))+'</span><span>'+(r.st.phone?ic('phone',13)+' <span class="ltr">'+esc(r.st.phone)+'</span>':'بدون رقم')+'</span></div></div>'+strip(r.m,0)+
+      (abs.length?(link?'<a class="btn btn-wa btn-sm'+(done?' sent':'')+'" href="'+link+'" target="_blank" rel="noopener" data-act="markSent" data-key="'+esc(k)+'" data-log="1">'+ic('wa',16)+(done?'أُرسلت':'واتساب')+'</a>':'<span class="btn btn-wa btn-sm" aria-disabled="true">'+ic('wa',16)+'لا يوجد رقم</span>'):'')+'</div>';});
+  if(logRows.length>400)h+='<p class="muted text-sm" style="padding-top:8px">عُرض أول 400 سجل. التصدير يشمل جميع النتائج.</p>';
+  return h+'</div>';
+}
+function logRowPeriods(r){const f=ui.log,a=[];for(let p=1;p<=7;p++){if(f.period&&+f.period!==p)continue;const v=r.m[p];if(v&&(!f.status||v===f.status))a.push(p);}return a;}
+function buildLogMsg(cid){
+  const f=ui.log,rows=logRows.filter(r=>!cid||r.cid===cid);
+  const label={a:'الغائبين',l:'المتأخرين',e:'المستأذنين'}[f.status]||'الغياب والتأخر والاستئذان';
+  const cids=[];rows.forEach(r=>{if(cids.indexOf(r.cid)<0)cids.push(r.cid);});cids.sort((a,b)=>byAr(className(a),className(b)));
+  let t=(S.school.name||'')+'\nحصر '+label+(f.all?'':'\n'+dayName(f.date)+' '+fmtAr(f.date))+(f.period?' - الحصة '+f.period:'')+'\n';
+  cids.forEach(c=>{const rs=rows.filter(r=>r.cid===c);
+    t+='\n'+className(c)+' ('+rs.length+'):\n'+rs.map((r,i)=>{const ps=logRowPeriods(r);
+      return (i+1)+'. '+r.st.name+' ('+(f.all?dayName(r.date)+' '+r.date+' - ':'')+(ps.length===7?'طوال اليوم':'ح '+ps.join('، '))+')';}).join('\n')+'\n';});
+  return t.trim();
+}
+function logExportRows(){
+  return logRows.map(r=>{const g=v=>{const a=[];for(let p=1;p<=7;p++)if(r.m[p]===v)a.push(p);return a.join('، ');};
+    const n=Object.values(r.m).filter(v=>v==='a').length;
+    return {'التاريخ':r.date,'اليوم':dayName(r.date),'الفصل':className(r.cid),'اسم الطالب':r.st.name,'رقم الهوية':r.st.nid||'','جوال ولي الأمر':r.st.phone||'','الحصص (غائب)':g('a'),'الحصص (متأخر)':g('l'),'الحصص (مستأذن)':g('e'),'عدد حصص الغياب':n};});
+}
+function exportRows(rows,name,kind,sheet){
+  if(!needXlsx())return;if(!rows.length){toast('لا توجد بيانات للتصدير','err');return;}
+  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=Object.keys(rows[0]).map(k=>({wch:Math.max(12,k.length+4)}));
+  if(kind==='csv'){downloadBlob(new Blob(['﻿'+XLSX.utils.sheet_to_csv(ws)],{type:'text/csv;charset=utf-8'}),name+'.csv');}
+  else{const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet||'تقرير');wb.Workbook={Views:[{RTL:true}]};XLSX.writeFile(wb,name+'.xlsx');}
+  toast('تم تجهيز الملف');
+}
+function printDoc(title,sub,body){
+  const sc=S.school;
+  $('#printArea').innerHTML='<div class="ph-head">'+(sc.logo?'<img src="'+esc(sc.logo)+'" alt="">':'')+'<div style="flex:1"><div style="font-size:18px;font-weight:700">'+esc(sc.name)+'</div><div style="font-size:12px">'+esc([sc.stage,sc.year].filter(Boolean).join(' · '))+'</div></div><div style="text-align:left;font-size:12px">'+esc(fmtAr(fmt(new Date())))+'</div></div><h2 style="font-size:16px;margin-bottom:2px">'+esc(title)+'</h2><div style="font-size:12px;margin-bottom:8px">'+esc(sub||'')+'</div>'+body+'<div style="margin-top:24px;font-size:12px;display:flex;justify-content:space-between"><span>المعد: '+esc(sc.manager||'........................')+'</span><span>التوقيع: ........................</span></div>';
+  setTimeout(()=>window.print(),60);
+}
+const ptable=(heads,rows)=>'<table class="ptable"><thead><tr>'+heads.map(x=>'<th>'+esc(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+
+/* ======================= التقارير ======================= */
+function repRange(){
+  const r=ui.rep,t=fmt(new Date());
+  if(r.preset==='last7')return [addDays(t,-6),t];
+  if(r.preset==='last30')return [addDays(t,-29),t];
+  if(r.preset==='custom')return [r.from||'',r.to||''];
+  return ['',''];
+}
+function recordedClassDays(from,to){
+  const mp={};
+  const add=(d,c)=>{if(from&&d<from)return;if(to&&d>to)return;if(!classById(c))return;mp[d+'|'+c]={date:d,cid:c};};
+  Object.keys(S.saved).forEach(d=>Object.keys(S.saved[d]).forEach(c=>add(d,c)));
+  Object.keys(S.att).forEach(d=>Object.keys(S.att[d]).forEach(c=>{if(Object.keys(S.att[d][c]).length)add(d,c);}));
+  return Object.keys(mp).map(k=>mp[k]);
+}
+function computeStats(from,to){
+  const cds=recordedClassDays(from,to);
+  const T={a:0,l:0,e:0,total:0},byClass={},clsDays={},byDow=[0,0,0,0,0],byPeriod=[0,0,0,0,0,0,0],byDate={},byStu={},dates={};
+  cds.forEach(cd=>{
+    const studs=studentsOf(cd.cid),dw=dowOf(cd.date);
+    T.total+=studs.length*7;byClass[cd.cid]=byClass[cd.cid]||0;clsDays[cd.cid]=(clsDays[cd.cid]||0)+1;dates[cd.date]=1;
+    studs.forEach(s=>{const m=getMarks(cd.date,cd.cid,s.id);if(!m)return;
+      for(let p=1;p<=7;p++){const v=m[p];if(!v)continue;T[v]++;
+        if(v==='a'){byClass[cd.cid]++;if(dw<=4)byDow[dw]++;byPeriod[p-1]++;byDate[cd.date]=(byDate[cd.date]||0)+1;
+          const o=byStu[s.id]=byStu[s.id]||{a:0,days:{}};o.a++;o.days[cd.date]=1;}}});
+  });
+  const dl=Object.keys(dates).sort();
+  return {T:T,byClass:byClass,clsDays:clsDays,byDow:byDow,byPeriod:byPeriod,byDate:byDate,byStu:byStu,dates:dl,count:cds.length};
+}
+const pct=(a,b)=>b?(Math.round(a/b*1000)/10).toLocaleString('ar-SA-u-nu-latn')+'%':'0%';
+const nf=n=>Number(n).toLocaleString('ar-SA-u-nu-latn');
+function argMax(arr){let bi=-1,bv=0;arr.forEach((v,i)=>{if(v>bv){bv=v;bi=i;}});return bi<0?null:{i:bi,v:bv};}
+function repHTML(){
+  const r=ui.rep,rg=repRange(),st=computeStats(rg[0],rg[1]);repStats=st;
+  const pre=[['last7','آخر 7 أيام'],['last30','آخر 30 يوماً'],['all','كل الفترة'],['custom','فترة مخصصة']];
+  let h='<div class="pagehead"><h2>التقارير والإحصائيات</h2><div class="chips"><button class="btn btn-sm" data-act="repXlsx">'+ic('download',15)+'Excel</button><button class="btn btn-sm" data-act="repPrint">'+ic('printer',15)+'طباعة / PDF</button></div></div>'+
+   '<div class="card"><div class="chips">'+pre.map(x=>'<button class="chip'+(r.preset===x[0]?' on':'')+'" data-act="repPreset" data-p="'+x[0]+'">'+x[1]+'</button>').join('')+'</div>'+
+   (r.preset==='custom'?'<div class="fgrid" style="margin-top:12px;max-width:420px"><div><label class="lbl" for="rpFrom">من</label><input class="input" type="date" id="rpFrom" value="'+r.from+'" data-chg="rpFrom"></div><div><label class="lbl" for="rpTo">إلى</label><input class="input" type="date" id="rpTo" value="'+r.to+'" data-chg="rpTo"></div></div>':'')+'</div>';
+  if(!st.count)return h+emptyBox('لا توجد سجلات في هذه الفترة','ابدأ برصد الغياب أو غيّر الفترة.',goBtn('attendance','الذهاب لرصد الغياب'));
+  const T=st.T,present=T.total-T.a-T.e,stuN=Object.keys(st.byStu).length;
+  const topC=argMax(S.classes.map(c=>st.byClass[c.id]||0)),topD=argMax(st.byDow),topP=argMax(st.byPeriod);
+  h+='<div class="kgrid" style="margin-top:12px">'+
+   kpi('إجمالي حصص الغياب',nf(T.a),'من '+nf(T.total)+' حصة مرصودة','bad')+
+   kpi('طلاب غابوا',nf(stuN),'في '+nf(st.dates.length)+' يوم دراسي','')+
+   kpi('نسبة الغياب',pct(T.a,T.total),'المستأذن '+pct(T.e,T.total),'bad')+
+   kpi('نسبة الحضور',pct(present,T.total),'يشمل المتأخرين ('+nf(T.l)+' حصة)','good')+
+   kpi('أكثر الفصول غياباً',topC?esc(S.classes[topC.i].name):'-',topC?nf(topC.v)+' حصة غياب':'','')+
+   kpi('أكثر الأيام غياباً',topD?DAYS[topD.i]:'-',topD?nf(topD.v)+' حصة غياب':'','')+
+   kpi('أكثر الحصص غياباً',topP?'الحصة '+(topP.i+1):'-',topP?nf(topP.v)+' حصة غياب':'','')+'</div>';
+  h+='<div class="cgrid"><div class="card"><div class="ctitle">توزيع الحضور والغياب</div><div class="cbox"><canvas id="chDonut"></canvas></div></div>'+
+   '<div class="card"><div class="ctitle">الغياب حسب الفصل</div><div class="cbox"><canvas id="chClass"></canvas></div></div>'+
+   '<div class="card"><div class="ctitle">الغياب حسب اليوم</div><div class="cbox"><canvas id="chDow"></canvas></div></div>'+
+   '<div class="card"><div class="ctitle">الغياب حسب الحصة</div><div class="cbox"><canvas id="chPeriod"></canvas></div></div></div>'+
+   '<div class="card"><div class="ctitle">اتجاه الغياب عبر الأيام</div><div class="cbox"><canvas id="chTrend"></canvas></div></div>';
+  h+='<div class="cgrid"><div class="card"><div class="ctitle">مقارنة الفصول</div><div class="tblwrap" style="margin-top:8px"><table class="t"><thead><tr><th>الفصل</th><th class="n">الطلاب</th><th class="n">أيام الرصد</th><th class="n">حصص الغياب</th><th class="n">النسبة</th></tr></thead><tbody>'+
+   S.classes.map(c=>{const n=studentsOf(c.id).length,d=st.clsDays[c.id]||0,a=st.byClass[c.id]||0;return '<tr><td>'+esc(c.name)+'</td><td class="n">'+nf(n)+'</td><td class="n">'+nf(d)+'</td><td class="n">'+nf(a)+'</td><td class="n">'+pct(a,n*7*d)+'</td></tr>';}).join('')+'</tbody></table></div></div>'+
+   '<div class="card"><div class="ctitle">أكثر الطلاب غياباً</div><div class="tblwrap" style="margin-top:8px"><table class="t"><thead><tr><th>الطالب</th><th>الفصل</th><th class="n">أيام</th><th class="n">حصص</th></tr></thead><tbody>'+
+   topStudents(st).map(x=>'<tr><td>'+esc(x.s.name)+'</td><td>'+esc(className(x.s.classId))+'</td><td class="n">'+nf(x.days)+'</td><td class="n">'+nf(x.a)+'</td></tr>').join('')+'</tbody></table></div></div></div>';
+  return h;
+}
+const kpi=(k,v,s,c)=>'<div class="kpi '+c+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+'</div></div>';
+function topStudents(st){
+  return Object.keys(st.byStu).map(id=>({s:studentById(id),a:st.byStu[id].a,days:Object.keys(st.byStu[id].days).length})).filter(x=>x.s).sort((a,b)=>b.a-a.a).slice(0,8);
+}
+function mk(id,cfg){
+  const c=document.getElementById(id);if(!c||typeof Chart==='undefined')return;
+  if(charts[id])charts[id].destroy();charts[id]=new Chart(c,cfg);
+}
+function drawCharts(){
+  if(typeof Chart==='undefined'||!repStats){const b=document.querySelector('.cbox');if(b)b.innerHTML='<div class="empty">تعذر تحميل مكتبة الرسوم البيانية. تأكد من الاتصال بالإنترنت.</div>';return;}
+  const st=repStats,T=st.T;
+  Chart.defaults.font.family="'IBM Plex Sans Arabic',system-ui,sans-serif";Chart.defaults.font.size=13;Chart.defaults.color='#3b4a45';
+  const base={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}};
+  const axes={y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#e8eeeb'}},x:{grid:{display:false}}};
+  mk('chDonut',{type:'doughnut',data:{labels:['حاضر','غائب','متأخر','مستأذن'],datasets:[{data:[T.total-T.a-T.l-T.e,T.a,T.l,T.e],backgroundColor:['#2f7d5b','#c2392b','#d99a2b','#2c6cb0'],borderWidth:2,borderColor:'#fff'}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{display:true,position:'bottom',rtl:true,textDirection:'rtl'}}}});
+  mk('chClass',{type:'bar',data:{labels:S.classes.map(c=>c.name),datasets:[{label:'حصص الغياب',data:S.classes.map(c=>st.byClass[c.id]||0),backgroundColor:'#c2392b',borderRadius:6}]},options:Object.assign({},base,{scales:axes})});
+  mk('chDow',{type:'bar',data:{labels:DAYS.slice(0,5),datasets:[{label:'حصص الغياب',data:st.byDow,backgroundColor:'#0b6b57',borderRadius:6}]},options:Object.assign({},base,{scales:axes})});
+  mk('chPeriod',{type:'bar',data:{labels:[1,2,3,4,5,6,7].map(p=>'الحصة '+p),datasets:[{label:'حصص الغياب',data:st.byPeriod,backgroundColor:'#b7791f',borderRadius:6}]},options:Object.assign({},base,{scales:axes})});
+  mk('chTrend',{type:'line',data:{labels:st.dates.map(d=>parse(d).getDate()+'/'+(parse(d).getMonth()+1)),datasets:[{label:'حصص الغياب',data:st.dates.map(d=>st.byDate[d]||0),borderColor:'#c2392b',backgroundColor:'rgba(194,57,43,.12)',fill:true,tension:.3,pointRadius:4,pointBackgroundColor:'#c2392b'}]},options:Object.assign({},base,{scales:axes})});
+}
+function repWorkbook(){
+  const st=repStats,T=st.T,rg=repRange();
+  const sum=[{'البند':'الفترة','القيمة':rg[0]||rg[1]?(rg[0]||'...')+' إلى '+(rg[1]||'...'):'كل الفترة'},{'البند':'إجمالي الحصص المرصودة','القيمة':T.total},{'البند':'حصص الغياب','القيمة':T.a},{'البند':'حصص التأخر','القيمة':T.l},{'البند':'حصص الاستئذان','القيمة':T.e},{'البند':'نسبة الغياب %','القيمة':T.total?Math.round(T.a/T.total*1000)/10:0},{'البند':'عدد الطلاب الغائبين','القيمة':Object.keys(st.byStu).length}];
+  const cls=S.classes.map(c=>{const n=studentsOf(c.id).length,d=st.clsDays[c.id]||0,a=st.byClass[c.id]||0;return {'الفصل':c.name,'عدد الطلاب':n,'أيام الرصد':d,'حصص الغياب':a,'النسبة %':n*7*d?Math.round(a/(n*7*d)*1000)/10:0};});
+  const dw=DAYS.slice(0,5).map((d,i)=>({'اليوم':d,'حصص الغياب':st.byDow[i]}));
+  const pr=st.byPeriod.map((v,i)=>({'الحصة':i+1,'حصص الغياب':v}));
+  const tp=topStudents(st).map(x=>({'الطالب':x.s.name,'الفصل':className(x.s.classId),'أيام الغياب':x.days,'حصص الغياب':x.a}));
+  return [['ملخص',sum],['الفصول',cls],['الأيام',dw],['الحصص',pr],['أكثر الطلاب',tp]];
+}
+
+/* ======================= الطلاب والاستيراد ======================= */
+function stuHTML(){
+  const f=ui.stu;
+  let h='<div class="pagehead"><h2>الطلاب <span class="muted" style="font-size:15px;font-weight:500">('+S.students.length+')</span></h2><div class="chips"><button class="btn btn-primary btn-sm" data-act="stuAdd">'+ic('plus',15)+'إضافة طالب</button><button class="btn btn-sm" data-act="tplDownload">'+ic('download',15)+'قالب Excel</button></div></div>'+
+   '<div class="card"><div class="drop" id="dropzone" data-act="pickFile" tabindex="0" role="button" aria-label="رفع ملف الطلاب"><div style="color:var(--brand)">'+ic('upload',30)+'</div><b>استيراد الطلاب من ملف Excel أو CSV</b><p>اسحب الملف هنا أو اضغط للاختيار. يدعم <b>كشف الطلاب المصدّر من نظام نور</b> بكل أوراقه، أو ملفاً بالأعمدة: اسم الطالب، الهوية، الفصل، جوال ولي الأمر.</p></div><input type="file" id="fileIn" accept=".xlsx,.xls,.csv" hidden></div>'+
+   '<div class="card"><div class="fgrid" style="max-width:560px"><div><label class="lbl" for="stClass">الفصل</label><select class="select" id="stClass" data-chg="stClass"><option value="">كل الفصول</option>'+S.classes.map(c=>'<option value="'+c.id+'"'+(f.classId===c.id?' selected':'')+'>'+esc(c.name)+' ('+studentsOf(c.id).length+')</option>').join('')+'<option value="none"'+(f.classId==='none'?' selected':'')+'>بدون فصل</option></select></div>'+
+   '<div><label class="lbl" for="stQ">بحث</label><input class="input" type="search" id="stQ" placeholder="اسم، هوية أو جوال" value="'+esc(f.q)+'" data-inp="stQ"></div></div></div><div id="stuBody">'+stuBodyHTML()+'</div>';
+  return h;
+}
+function stuBodyHTML(){
+  const f=ui.stu,q=normAr(f.q);
+  let list=S.students.filter(s=>f.classId===''||(f.classId==='none'?!classById(s.classId):s.classId===f.classId));
+  if(q)list=list.filter(s=>normAr(s.name).includes(q)||latin(s.nid||'').includes(q)||latin(s.phone||'').includes(q));
+  list.sort((a,b)=>byAr(className(a.classId),className(b.classId))||byAr(a.name,b.name));
+  if(!list.length)return emptyBox('لا يوجد طلاب','أضف طالباً أو استورد ملف Excel.','');
+  return '<div class="card"><div class="tblwrap"><table class="t"><thead><tr><th class="n">#</th><th>الطالب</th><th>الهوية / الأكاديمي</th><th>الفصل (نقل سريع)</th><th>جوال ولي الأمر</th><th></th></tr></thead><tbody>'+
+   list.slice(0,500).map((s,i)=>'<tr><td class="n muted">'+(i+1)+'</td><td><b>'+esc(s.name)+'</b>'+(s.guardian?'<div class="muted" style="font-size:12.5px">ولي الأمر: '+esc(s.guardian)+'</div>':'')+'</td><td class="n"><span class="ltr">'+esc(s.nid||'-')+'</span></td><td><select class="select" style="min-width:150px;padding:6px 8px" data-chg="moveStu" data-sid="'+s.id+'" aria-label="نقل '+esc(s.name)+'"><option value="">بدون فصل</option>'+S.classes.map(c=>'<option value="'+c.id+'"'+(s.classId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></td><td class="n">'+(s.phone?'<span class="ltr">'+esc(s.phone)+'</span>':'<span style="color:var(--abs)">غير مسجل</span>')+'</td><td style="white-space:nowrap"><button class="iconbtn" data-act="stuEdit" data-sid="'+s.id+'" aria-label="تعديل">'+ic('edit')+'</button><button class="iconbtn del" data-act="stuDel" data-sid="'+s.id+'" aria-label="حذف">'+ic('trash')+'</button></td></tr>').join('')+'</tbody></table></div>'+(list.length>500?'<p class="muted text-sm" style="padding-top:8px">عُرض أول 500 طالب، استخدم البحث أو الفلتر لتضييق النتائج.</p>':'')+'</div>';
+}
+function stuFormHTML(m){
+  const s=m.id?studentById(m.id):{name:'',nid:'',classId:ui.stu.classId&&ui.stu.classId!=='none'?ui.stu.classId:(S.classes[0]?S.classes[0].id:''),phone:''};
+  const body='<div class="fgrid2"><div style="grid-column:1/-1"><label class="lbl" for="fName">اسم الطالب</label><input class="input" id="fName" value="'+esc(s.name)+'" autocomplete="off"></div>'+
+   '<div><label class="lbl" for="fNid">رقم الهوية / الرقم الأكاديمي</label><input class="input" id="fNid" inputmode="numeric" value="'+esc(s.nid||'')+'" dir="ltr" style="text-align:right"></div>'+
+   '<div><label class="lbl" for="fPhone">جوال ولي الأمر</label><input class="input" id="fPhone" type="tel" inputmode="tel" placeholder="05xxxxxxxx" value="'+esc(s.phone||'')+'" dir="ltr" style="text-align:right"></div>'+
+   '<div style="grid-column:1/-1"><label class="lbl" for="fGuardian">اسم ولي الأمر</label><input class="input" id="fGuardian" value="'+esc(s.guardian||'')+'" autocomplete="off"></div>'+
+   '<div style="grid-column:1/-1"><label class="lbl" for="fClass">الفصل</label><select class="select" id="fClass"><option value="">بدون فصل</option>'+S.classes.map(c=>'<option value="'+c.id+'"'+(s.classId===c.id?' selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select></div></div>';
+  return shell(m.id?'تعديل بيانات الطالب':'إضافة طالب',body,'<button class="btn btn-primary" data-primary data-act="stuSave">حفظ</button><button class="btn" data-act="mclose">إلغاء</button>');
+}
+
+/* قراءة ملف الطلاب */
+const COLS=[['guardian',/اسم ولي|اسم الاب|^ولي الامر$/],['phone',/جوال|ولي|هاتف|موبايل|تواصل|phone|mobile|\btel\b/],['nid',/هويه|اكاديمي|سجل|مدني|national|\bid\b|رقم الطالب/],['cls',/فصل|صف|شعبه|class|grade/],['name',/اسم|طالب|name|student/]];
+function detectCol(h){const t=normAr(h);if(!t)return null;for(let i=0;i<COLS.length;i++)if(COLS[i][1].test(t))return COLS[i][0];return null;}
+const cellStr=v=>typeof v==='number'?String(v):String(v==null?'':v).trim();
+function parseSheet(rows){
+  let hi=-1,best=1;
+  for(let r=0;r<Math.min(rows.length,12);r++){const seen={};(rows[r]||[]).forEach(c=>{const k=detectCol(cellStr(c));if(k)seen[k]=1;});const n=Object.keys(seen).length;if(n>best){best=n;hi=r;}}
+  let map={},start;
+  if(hi>=0){(rows[hi]||[]).forEach((c,i)=>{const k=detectCol(cellStr(c));if(k&&map[k]===undefined)map[k]=i;});start=hi+1;}
+  else{map={name:0,nid:1,cls:2,phone:3};start=1;}
+  if(map.name===undefined)return {error:'لم يتم العثور على عمود «اسم الطالب». تأكد من وجود صف عناوين، أو حمّل القالب الجاهز.'};
+  const out=[];
+  for(let r=start;r<rows.length;r++){const row=rows[r]||[];const name=cellStr(row[map.name]).replace(/\s+/g,' ');if(!name)continue;
+    out.push({name:name,nid:map.nid!==undefined?latin(cellStr(row[map.nid])).replace(/\s/g,''):'',cls:map.cls!==undefined?cellStr(row[map.cls]).replace(/\s+/g,' '):'',phone:map.phone!==undefined?cleanPhone(cellStr(row[map.phone])):'',guardian:map.guardian!==undefined?cellStr(row[map.guardian]).replace(/\s+/g,' '):''});}
+  return {rows:out,map:map,labels:{name:'اسم الطالب',nid:'الهوية/الأكاديمي',cls:'الفصل',phone:'جوال ولي الأمر',guardian:'اسم ولي الأمر'}};
+}
+/* قراءة كشف الطلاب المصدّر من نظام نور (عدة أوراق: صف/فصل في كل ورقة، وصفحات متتابعة) */
+function noorMeta(rows,upto,label){
+  for(let r=0;r<upto;r++){const row=rows[r]||[];
+    for(let c=0;c<row.length;c++){if(normAr(cellStr(row[c]))===label){
+      for(let k=c-1;k>=0;k--){const v=cellStr(row[k]);if(v&&v!==':')return v;}}}}
+  return '';
+}
+function parseNoor(wb){
+  const out=[],meta={school:'',year:'',stage:''},byClass={};let sheets=0,skipped=0;
+  wb.SheetNames.forEach(sn=>{
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''});
+    let hi=-1;
+    for(let r=0;r<Math.min(rows.length,40)&&hi<0;r++){
+      const t=(rows[r]||[]).map(c=>normAr(cellStr(c)));
+      if(t.some(x=>x.includes('اسم')&&x.includes('الطالب')&&!x.includes('ولي')&&!x.includes('قريب'))&&t.some(x=>/القيد|الجنسي|رخصه|جوال|ولي الامر|الميلاد/.test(x)))hi=r;
+    }
+    if(hi<0)return;
+    const col={};(rows[hi]||[]).forEach((c,i)=>{const t=normAr(cellStr(c));if(!t)return;
+      const set=(k)=>{if(col[k]===undefined)col[k]=i;};
+      if(t==='اسم الطالب'||(t.includes('اسم')&&t.includes('الطالب')&&!t.includes('ولي')&&!t.includes('قريب')))set('name');
+      else if(t.includes('جوال'))set('phone');
+      else if(t.includes('رخصه')&&t.includes('رقم'))set('nid');
+      else if(t==='هاتف المنزل')set('home');
+      else if(t==='هاتف العمل')set('work');
+      else if(t.includes('ولي الامر')||t.includes('اسم ولي'))set('guardian');
+      else if(t.includes('حاله القيد'))set('status');
+      else if(t==='الفصل')set('cls');});
+    if(col.name===undefined)return;
+    sheets++;
+    const grade=noorMeta(rows,hi,'الصف'),cno=noorMeta(rows,hi,'الفصل');
+    if(!meta.year)meta.year=noorMeta(rows,hi,'العام الدراسي');
+    if(!meta.school){for(let r=0;r<hi&&!meta.school;r++)(rows[r]||[]).forEach(c=>{const s=cellStr(c);if(!meta.school&&/متوسطة|مدرسة|ثانوية|ابتدائية/.test(s)&&s.length<70)meta.school=s.replace(/\s+/g,' ');});}
+    if(!meta.stage){const g=normAr(grade+' '+meta.school);meta.stage=/متوسط/.test(g)?'المتوسطة':/ثانوي/.test(g)?'الثانوية':/ابتدائ/.test(g)?'الابتدائية':'';}
+    for(let r=hi+1;r<rows.length;r++){
+      const row=rows[r]||[],name=cellStr(row[col.name]).replace(/\s+/g,' ');
+      if(!name||/اسم/.test(normAr(name))&&/الطالب/.test(normAr(name))&&name.length<20)continue;
+      const st=col.status!==undefined?cellStr(row[col.status]):'';
+      if(st&&!/مستمر/.test(st)){skipped++;continue;}
+      const no=cno||(col.cls!==undefined?cellStr(row[col.cls]):'');
+      const cls=grade&&no?grade+' / '+no:(grade||(no?'فصل '+no:''));
+      const phones=['phone','home','work'].map(k=>col[k]!==undefined?cleanPhone(cellStr(row[col[k]])):'').filter(Boolean);
+      const phone=phones.find(p=>/^05\d{8}$/.test(p))||phones[0]||'';
+      let nid=col.nid!==undefined?latin(cellStr(row[col.nid])).replace(/\s/g,''):'';if(/^\d{9}$/.test(nid))nid='0'+nid;
+      out.push({name:name,nid:nid,cls:cls,phone:phone,guardian:col.guardian!==undefined?cellStr(row[col.guardian]).replace(/\s+/g,' '):''});
+      byClass[cls]=(byClass[cls]||0)+1;
+    }
+  });
+  if(!out.length)return null;
+  return {rows:out,map:{},labels:{},noor:true,meta:meta,sheets:sheets,skipped:skipped,byClass:byClass};
+}
+function handleFile(file){
+  if(!file)return;if(!needXlsx())return;
+  const isCsv=/\.csv$/i.test(file.name),fr=new FileReader();
+  fr.onerror=()=>toast('تعذر قراءة الملف','err');
+  fr.onload=()=>{
+    try{
+      const wb=isCsv?XLSX.read(String(fr.result).replace(/^﻿/,''),{type:'string'}):XLSX.read(fr.result,{type:'array'});
+      let res=parseNoor(wb);
+      if(!res){
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+        res=parseSheet(rows);
+      }
+      if(res.error){toast(res.error+' (الأوراق: '+wb.SheetNames.length+')','err');return;}
+      if(!res.rows.length){toast('الملف لا يحتوي على طلاب','err');return;}
+      const have={};S.classes.forEach(c=>have[classKey(c.name)]=1);
+      const newCls=[],seenN={};res.rows.forEach(r=>{const k=classKey(r.cls);if(r.cls&&!have[k]&&!seenN[k]){seenN[k]=1;newCls.push(r.cls);}});
+      let dup=0;res.rows.forEach(r=>{if(findExisting(r))dup++;});
+      openModal({type:'imp',file:file.name,res:res,newCls:newCls,dup:dup,mode:(S.school.demo&&S.students.length)?'replace':'merge',updSchool:!!(res.noor&&(S.school.demo||!S.school.name))});
+    }catch(e){console.error(e);toast('تعذر تحليل الملف ('+(e&&e.message?e.message:'خطأ')+'). تأكد أنه بصيغة Excel أو CSV صحيحة.','err');}
+  };
+  if(isCsv)fr.readAsText(file,'utf-8');else fr.readAsArrayBuffer(file);
+}
+function classIdByName(name){const k=classKey(name);const c=S.classes.find(x=>classKey(x.name)===k);return c?c.id:'';}
+function findExisting(r){
+  if(r.nid){const s=S.students.find(x=>x.nid&&x.nid===r.nid);if(s)return s;}
+  const cid=classIdByName(r.cls);
+  return S.students.find(x=>normAr(x.name)===normAr(r.name)&&(x.classId||'')===cid)||null;
+}
+function applyImport(m){
+  let added=0,upd=0;
+  if(m.mode==='replace'){S.students=[];S.sent={};S.att={};S.saved={};S.school.demo=false;
+    if(m.res.noor&&m.res.rows.length)S.classes=[];}
+  if(m.updSchool&&m.res.meta){const mt=m.res.meta;if(mt.school)S.school.name=mt.school;if(mt.year)S.school.year=mt.year;if(mt.stage)S.school.stage=mt.stage;S.school.demo=false;}
+  m.res.rows.forEach(r=>{
+    let cid='';
+    if(r.cls){cid=classIdByName(r.cls);if(!cid){cid=uid();S.classes.push({id:cid,name:r.cls});}}
+    const ex=m.mode==='replace'?null:findExisting(r);
+    if(ex){ex.name=r.name;if(r.nid)ex.nid=r.nid;if(r.cls)ex.classId=cid;if(r.phone)ex.phone=r.phone;if(r.guardian)ex.guardian=r.guardian;upd++;}
+    else{S.students.push({id:uid(),name:r.name,nid:r.nid,classId:cid,phone:r.phone,guardian:r.guardian||''});added++;}
+  });
+  persist();closeModal();render();
+  toast('تم الاستيراد: '+added+' جديد'+(upd?' و'+upd+' تحديث':''));
+}
+function impHTML(m){
+  const res=m.res,pr=res.rows.slice(0,6);
+  const mapped=res.noor?'كشف نظام نور (الاسم، الهوية، الفصل، الجوال، ولي الأمر)':Object.keys(res.map).map(k=>res.labels[k]).join('، ');
+  const noRef=res.rows.filter(r=>!r.phone).length;
+  const body='<p style="margin-bottom:8px"><b>'+esc(m.file)+'</b> · '+res.rows.length+' طالب'+(res.noor?' من '+res.sheets+' ورقة':'')+'</p>'+
+   '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px"><span class="pill p">'+(res.noor?'تم التعرف على: ':'أعمدة تم التعرف عليها: ')+esc(mapped)+'</span>'+(m.newCls.length?'<span class="pill e">'+m.newCls.length+' فصل جديد سيُنشأ</span>':'')+(m.dup?'<span class="pill l">'+m.dup+' طالب موجود مسبقاً</span>':'')+(res.skipped?'<span class="pill n">'+res.skipped+' طالب غير مستمر (مستبعد)</span>':'')+(noRef?'<span class="pill a">'+noRef+' بدون رقم جوال</span>':'')+'</div>'+
+   (res.noor?'<div class="card" style="margin:0 0 10px;padding:10px 12px"><b class="text-sm">توزيع الطلاب على الفصول</b><div class="chips" style="margin-top:6px">'+Object.keys(res.byClass).map(k=>'<span class="pill n">'+esc(k)+': '+res.byClass[k]+'</span>').join('')+'</div></div>':
+     (m.newCls.length?'<p class="muted text-sm" style="margin-bottom:8px">الفصول الجديدة: '+m.newCls.map(esc).join('، ')+'</p>':''))+
+   (res.noor&&res.meta&&res.meta.school?'<label style="display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:14px"><input type="checkbox" data-chg="impSchool"'+(m.updSchool?' checked':'')+'> تحديث بيانات المدرسة من الملف ('+esc([res.meta.school,res.meta.year].filter(Boolean).join(' · '))+')</label>':'')+
+   '<div class="tblwrap"><table class="t"><thead><tr><th>الاسم</th><th>الهوية</th><th>الفصل</th><th>الجوال</th><th>ولي الأمر</th></tr></thead><tbody>'+pr.map(r=>'<tr><td>'+esc(r.name)+'</td><td class="n">'+esc(r.nid||'-')+'</td><td>'+esc(r.cls||'-')+'</td><td class="n">'+esc(r.phone||'-')+'</td><td>'+esc(r.guardian||'-')+'</td></tr>').join('')+'</tbody></table></div>'+(res.rows.length>6?'<p class="muted text-sm">... و'+(res.rows.length-6)+' آخرين</p>':'')+
+   '<div style="margin-top:12px;display:grid;gap:8px"><label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="impMode" value="merge" data-chg="impMode"'+(m.mode==='merge'?' checked':'')+'><span><b>إضافة وتحديث</b><br><span class="muted text-sm">يضيف الجدد ويحدّث الموجودين (بالهوية أو الاسم)، ويوزّعهم على الفصول حسب الملف.</span></span></label>'+
+   '<label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="impMode" value="replace" data-chg="impMode"'+(m.mode==='replace'?' checked':'')+'><span><b>استبدال كل الطلاب</b><br><span class="muted text-sm">يحذف الطلاب الحاليين (ومنهم البيانات التجريبية) ويستورد الملف فقط.</span></span></label></div>';
+  return shell('معاينة الاستيراد',body,'<button class="btn btn-primary" data-primary data-act="impApply">'+ic('check',16)+'استيراد '+res.rows.length+' طالب</button><button class="btn" data-act="mclose">إلغاء</button>',true);
+}
+function downloadTemplate(){
+  if(!needXlsx())return;
+  const head=['اسم الطالب','رقم الهوية / الرقم الأكاديمي','الفصل','رقم جوال ولي الأمر','اسم ولي الأمر'];
+  const data=[head,['محمد أحمد العتيبي','1098765432','الأول متوسط / 1','0501234567','أحمد سعد العتيبي'],['خالد سعد الحربي','1087654321','الأول متوسط / 1','0559876543','سعد علي الحربي'],['فهد ناصر القحطاني','1076543210','الأول متوسط / 2','0533216549','ناصر فهد القحطاني'],['عمر يوسف الشهري','1065432109','الثاني متوسط / 1','0561112233','يوسف عمر الشهري']];
+  const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[{wch:28},{wch:28},{wch:20},{wch:22},{wch:26}];
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'الطلاب');wb.Workbook={Views:[{RTL:true}]};
+  XLSX.writeFile(wb,'قالب-استيراد-الطلاب.xlsx');toast('تم تنزيل القالب');
+}
+
+/* ======================= الإعدادات ======================= */
+function setHTML(){
+  const sc=S.school,stages=['رياض الأطفال','الابتدائية','المتوسطة','الثانوية','أخرى'];
+  const sample=S.students[0]||{name:'اسم الطالب'};
+  let h='<div class="pagehead"><h2>إعدادات المدرسة والفصول</h2></div>'+
+  '<div class="card"><div class="ctitle">'+ic('school',20)+'بيانات المدرسة</div><div class="fgrid2" style="margin-top:12px">'+
+   '<div><label class="lbl" for="scName">اسم المدرسة</label><input class="input" id="scName" value="'+esc(sc.name)+'" data-chg="school" data-k="name"></div>'+
+   '<div><label class="lbl" for="scStage">المرحلة الدراسية</label><select class="select" id="scStage" data-chg="school" data-k="stage">'+stages.map(x=>'<option'+(sc.stage===x?' selected':'')+'>'+x+'</option>').join('')+(stages.includes(sc.stage)||!sc.stage?'':'<option selected>'+esc(sc.stage)+'</option>')+'</select></div>'+
+   '<div><label class="lbl" for="scYear">العام الدراسي</label><input class="input" id="scYear" value="'+esc(sc.year)+'" placeholder="1448 هـ" data-chg="school" data-k="year"></div>'+
+   '<div><label class="lbl" for="scMgr">المدير / الرائد / المعد</label><input class="input" id="scMgr" value="'+esc(sc.manager)+'" data-chg="school" data-k="manager"></div>'+
+   '<div><label class="lbl" for="scCc">مفتاح الدولة للواتساب</label><input class="input" id="scCc" value="'+esc(sc.cc||'966')+'" inputmode="numeric" dir="ltr" style="text-align:right" data-chg="school" data-k="cc"></div>'+
+   '<div><label class="lbl">شعار المدرسة</label><div style="display:flex;gap:8px;align-items:center">'+(sc.logo?'<img class="logo" style="border:1px solid var(--line)" src="'+esc(sc.logo)+'" alt="">':'')+'<button class="btn btn-sm" data-act="logoPick">'+ic('upload',15)+'رفع شعار</button>'+(sc.logo?'<button class="btn btn-sm btn-danger" data-act="logoDel">إزالة</button>':'')+'<input type="file" id="logoIn" accept="image/*" hidden></div></div></div>'+
+   '<div style="margin-top:14px"><button class="btn btn-primary" data-act="schoolSave">'+ic('check',16)+'حفظ بيانات المدرسة</button></div></div>';
+  h+='<div class="card"><div class="ctitle">'+ic('users',20)+'الفصول الدراسية</div><div style="display:flex;gap:8px;margin:12px 0;max-width:480px"><input class="input" id="newCls" placeholder="اسم فصل جديد، مثال: الثاني متوسط / 2"><button class="btn btn-primary" data-act="clsAdd">'+ic('plus',16)+'إضافة</button></div>';
+  if(!S.classes.length)h+='<div class="empty" style="padding:16px">لا توجد فصول بعد.</div>';
+  S.classes.forEach(c=>{h+='<div class="warabs"><div><b>'+esc(c.name)+'</b> <span class="pill n">'+studentsOf(c.id).length+' طالب</span></div><div style="white-space:nowrap"><button class="iconbtn" data-act="clsEdit" data-id="'+c.id+'" aria-label="تعديل اسم الفصل">'+ic('edit')+'</button><button class="iconbtn del" data-act="clsDel" data-id="'+c.id+'" aria-label="حذف الفصل">'+ic('trash')+'</button></div></div>';});
+  h+='</div><div class="card"><div class="ctitle">'+ic('wa',20)+'نص رسالة واتساب لولي الأمر</div><p class="muted text-sm" style="margin:6px 0 10px">اضغط على أي متغير لإدراجه في النص.</p><div class="chips" style="margin-bottom:10px">'+
+   [['student','الطالب'],['guardian','ولي الأمر'],['class','الفصل'],['day','اليوم'],['date','التاريخ'],['periods','الحصص'],['school','المدرسة']].map(x=>'<button class="chip" data-act="insPh" data-ph="'+x[0]+'">{'+x[0]+'} '+x[1]+'</button>').join('')+'</div>'+
+   '<textarea class="textarea" id="tplText" data-inp="tpl">'+esc(sc.tpl||DEFAULT_TPL)+'</textarea><div class="lbl" style="margin-top:12px">معاينة</div><div class="preview" id="tplPrev">'+esc(buildMsg(sample,defaultDay(),S.classes[0]?S.classes[0].id:'',[3]))+'</div>'+
+   '<div style="margin-top:10px"><button class="btn btn-sm" data-act="tplReset">استعادة النص الافتراضي</button></div></div>';
+  h+='<div class="card"><div class="ctitle">'+ic('download',20)+'البيانات والنسخ الاحتياطي</div><p class="muted text-sm" style="margin:6px 0 12px">البيانات محفوظة على هذا المتصفح فقط. خذ نسخة احتياطية قبل مسح بيانات الموقع أو الانتقال لجهاز آخر.</p><div class="chips">'+
+   '<button class="btn btn-sm" data-act="bkExport">'+ic('download',15)+'نسخة احتياطية (JSON)</button><button class="btn btn-sm" data-act="bkPick">'+ic('upload',15)+'استعادة نسخة</button><input type="file" id="bkIn" accept=".json,application/json" hidden>'+
+   '<button class="btn btn-sm" data-act="demoLoad">استعادة البيانات التجريبية</button><button class="btn btn-sm btn-danger" data-act="clearAll">بدء بيانات فارغة</button></div></div>';
+  return h;
+}
+function shrinkLogo(file,cb){
+  const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/png'));};im.onerror=()=>toast('تعذر قراءة الصورة','err');im.src=fr.result;};fr.readAsDataURL(file);
+}
+
+/* ======================= النوافذ ======================= */
+function renderModal(){
+  const m=ui.modal;if(!m){$('#modalRoot').innerHTML='';return;}
+  let h='';
+  if(m.type==='wa')h=waModalHTML(m);
+  else if(m.type==='stu')h=stuFormHTML(m);
+  else if(m.type==='imp')h=impHTML(m);
+  else if(m.type==='cls')h=shell(m.id?'تعديل اسم الفصل':'فصل جديد','<label class="lbl" for="clsName">اسم الفصل</label><input class="input" id="clsName" value="'+esc(m.name||'')+'">','<button class="btn btn-primary" data-primary data-act="clsSave">حفظ</button><button class="btn" data-act="mclose">إلغاء</button>');
+  else if(m.type==='confirm')h=shell(m.title,'<p>'+esc(m.text)+'</p>','<button class="btn '+(m.danger?'btn-danger solid':'btn-primary')+'" data-primary data-act="confirmOk">'+esc(m.ok)+'</button><button class="btn" data-act="mclose">إلغاء</button>');
+  $('#modalRoot').innerHTML=h;
+}
+
+/* ======================= الأحداث ======================= */
+const H={
+  go(t){ui.view=t.dataset.v;history.replaceState(null,'','#'+ui.view);render();window.scrollTo(0,0);},
+  mclose(t,e){if(t.classList.contains('mback')&&e.target!==t)return;closeModal();},
+  confirmOk(){const cb=ui.confirmCb;ui.confirmCb=null;closeModal();if(cb)cb();},
+  /* رصد */
+  attday(t){ui.att.date=t.dataset.date;render();},
+  attmode(t){ui.att.mode=t.dataset.m;render();},
+  attperiod(t){ui.att.period=+t.dataset.p;render();},
+  setp(t){const A=ui.att;setMark(A.date,A.classId,t.dataset.sid,A.period,t.dataset.st);persist();refreshAttBody();},
+  cell(t){const A=ui.att,sid=t.dataset.sid,p=+t.dataset.p,m=getMarks(A.date,A.classId,sid),cur=(m&&m[p])||'p';
+    setMark(A.date,A.classId,sid,p,{p:'a',a:'l',l:'e',e:'p'}[cur]);persist();refreshAttBody();},
+  fullday(t){const A=ui.att,sid=t.dataset.sid,m=getMarks(A.date,A.classId,sid)||{},all=[1,2,3,4,5,6,7].every(p=>m[p]==='a');
+    setDayMarks(A.date,A.classId,sid,all?'p':'a');persist();refreshAttBody();},
+  allPresent(){const A=ui.att;studentsOf(A.classId).forEach(s=>{if(A.mode==='period')setMark(A.date,A.classId,s.id,A.period,'p');else setDayMarks(A.date,A.classId,s.id,'p');});persist();refreshAttBody();toast('تم تعيين الجميع حاضرين');},
+  saveClass(){const A=ui.att;S.saved[A.date]=S.saved[A.date]||{};S.saved[A.date][A.classId]=Date.now();persist();refreshAttBody();
+    let sc=A.mode==='period'?'period':'day';
+    if(sc==='period'&&!absentList(A.date,A.classId,'period',A.period).length&&absentList(A.date,A.classId,'day',A.period).length)sc='day';
+    if(!absentList(A.date,A.classId,sc,A.period).length){toast('تم حفظ الرصد. لا يوجد غائبون في هذا الفصل');return;}
+    const txt=buildSummary(A.date,A.classId,sc,A.period);
+    window.open(waSummaryLink(txt),'_blank','noopener');
+    copyText(txt).then(ok=>toast(ok?'تم الحفظ ونسخ أسماء الغائبين. اختر الرقم في واتساب':'تم الحفظ. تعذر النسخ التلقائي، استخدم الزر في النافذة',ok?'':'err'));
+    openModal({type:'wa',date:A.date,classId:A.classId,scope:sc,period:A.period});},
+  waSummary(){const m=ui.modal,txt=buildSummary(m.date,m.classId,m.scope,m.period);
+    window.open(waSummaryLink(txt),'_blank','noopener');
+    copyText(txt).then(ok=>toast(ok?'تم نسخ أسماء الغائبين':'تعذر النسخ التلقائي',ok?'':'err'));},
+  waScope(t){ui.modal.scope=t.dataset.s;renderModal();},
+  markSent(t){S.sent[t.dataset.key]=1;persist();setTimeout(()=>{if(ui.modal&&ui.modal.type==='wa')renderModal();else if(t.dataset.log){const el=$('#logBody');if(el)el.innerHTML=logBodyHTML();}},400);},
+  sendNext(){const m=ui.modal,list=absentList(m.date,m.classId,m.scope,m.period);
+    const nx=list.find(x=>waNumber(x.s.phone)&&!S.sent[sentKey(m.date,m.classId,x.s.id)]);
+    if(!nx){toast(list.some(x=>waNumber(x.s.phone))?'تم فتح رسائل جميع الطلاب':'لا توجد أرقام جوال صالحة','err');return;}
+    window.open(waLink(nx.s,m.date,m.classId,nx.ps),'_blank','noopener');S.sent[sentKey(m.date,m.classId,nx.s.id)]=1;persist();renderModal();
+    const left=list.filter(x=>waNumber(x.s.phone)&&!S.sent[sentKey(m.date,m.classId,x.s.id)]).length;toast(left?'اضغط مرة أخرى لفتح الطالب التالي (المتبقي '+left+')':'اكتمل فتح جميع الرسائل');},
+  copyAll(){const m=ui.modal,list=absentList(m.date,m.classId,m.scope,m.period);if(!list.length)return;
+    const txt=list.map(x=>x.s.name+(x.s.phone?' ('+x.s.phone+')':'')+'\n'+buildMsg(x.s,m.date,m.classId,x.ps)).join('\n\n------\n\n');
+    (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>toast('تم نسخ الرسائل'),()=>toast('تعذر النسخ التلقائي','err'));},
+  /* حصر */
+  logWa(t){const cid=t.dataset.cid||'';if(!logRows.some(r=>!cid||r.cid===cid)){toast('لا توجد سجلات للإرسال','err');return;}
+    const txt=buildLogMsg(cid);window.open(waSummaryLink(txt),'_blank','noopener');
+    copyText(txt).then(ok=>toast(ok?'تم نسخ الحصر وفتح واتساب. اختر الرقم للإرسال':'تم فتح واتساب (تعذر النسخ التلقائي)',ok?'':'err'));},
+  logXlsx(){exportRows(logExportRows(),'حصر-الغياب-'+(ui.log.all?'كل-التواريخ':ui.log.date),'xlsx','حصر الغياب');},
+  logCsv(){exportRows(logExportRows(),'حصر-الغياب-'+(ui.log.all?'كل-التواريخ':ui.log.date),'csv');},
+  logPrint(){if(!logRows.length){toast('لا توجد بيانات للطباعة','err');return;}
+    const f=ui.log,sub=[f.all?'كل التواريخ':dayName(f.date)+' '+fmtAr(f.date),f.classId?className(f.classId):'كل الفصول',f.period?'الحصة '+f.period:'كل الحصص'].join(' · ');
+    printDoc('حصر الغياب',sub,ptable(['#','الطالب','الفصل','التاريخ','غائب','متأخر','مستأذن','جوال ولي الأمر'],logRows.map((r,i)=>{const g=v=>{const a=[];for(let p=1;p<=7;p++)if(r.m[p]===v)a.push(p);return a.join('،')||'-';};return [i+1,r.st.name,className(r.cid),dayName(r.date)+' '+r.date,g('a'),g('l'),g('e'),r.st.phone||'-'];})));},
+  /* تقارير */
+  repPreset(t){ui.rep.preset=t.dataset.p;render();},
+  repXlsx(){if(!needXlsx()||!repStats)return;const wb=XLSX.utils.book_new();repWorkbook().forEach(s=>{XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(s[1].length?s[1]:[{'—':'لا توجد بيانات'}]),s[0]);});wb.Workbook={Views:[{RTL:true}]};XLSX.writeFile(wb,'تقرير-الغياب-'+fmt(new Date())+'.xlsx');toast('تم تجهيز الملف');},
+  repPrint(){if(!repStats||!repStats.count){toast('لا توجد بيانات للطباعة','err');return;}
+    const st=repStats,T=st.T,rg=repRange();let b='';
+    b+=ptable(['المؤشر','القيمة'],[['إجمالي حصص الغياب',T.a],['حصص التأخر',T.l],['حصص الاستئذان',T.e],['نسبة الغياب',pct(T.a,T.total)],['نسبة الحضور',pct(T.total-T.a-T.e,T.total)],['طلاب غابوا',Object.keys(st.byStu).length]]);
+    ['chDonut','chClass','chDow','chPeriod','chTrend'].forEach(id=>{if(charts[id])b+='<img src="'+charts[id].toBase64Image()+'" style="max-width:48%;margin:4px;border:1px solid #bbb" alt="">';});
+    const sheets=repWorkbook();b+=ptable(['الفصل','عدد الطلاب','أيام الرصد','حصص الغياب','النسبة %'],sheets[1][1].map(r=>[r['الفصل'],r['عدد الطلاب'],r['أيام الرصد'],r['حصص الغياب'],r['النسبة %']]));
+    b+=ptable(['الطالب','الفصل','أيام الغياب','حصص الغياب'],sheets[4][1].map(r=>[r['الطالب'],r['الفصل'],r['أيام الغياب'],r['حصص الغياب']]));
+    printDoc('تقرير الغياب والإحصائيات',rg[0]||rg[1]?(rg[0]||'...')+' إلى '+(rg[1]||'...'):'كل الفترة',b);},
+  /* طلاب */
+  stuAdd(){if(!S.classes.length){toast('أضف فصلاً أولاً من الإعدادات','err');return;}openModal({type:'stu'});},
+  stuEdit(t){openModal({type:'stu',id:t.dataset.sid});},
+  stuSave(){const m=ui.modal,name=$('#fName').value.trim().replace(/\s+/g,' ');if(!name){toast('اسم الطالب مطلوب','err');$('#fName').focus();return;}
+    const o={name:name,nid:latin($('#fNid').value).replace(/\s/g,''),phone:cleanPhone($('#fPhone').value),guardian:$('#fGuardian').value.trim().replace(/\s+/g,' '),classId:$('#fClass').value};
+    if(m.id){Object.assign(studentById(m.id),o);}else S.students.push(Object.assign({id:uid()},o));
+    persist();closeModal();render();toast(m.id?'تم تحديث بيانات الطالب':'تمت إضافة الطالب');},
+  stuDel(t){const s=studentById(t.dataset.sid);if(!s)return;confirmBox({title:'حذف الطالب',text:'سيتم حذف «'+s.name+'» وكل سجلات غيابه. لا يمكن التراجع.',ok:'حذف',danger:true,cb:()=>{
+    S.students=S.students.filter(x=>x.id!==s.id);Object.keys(S.att).forEach(d=>Object.keys(S.att[d]).forEach(c=>{if(S.att[d][c][s.id]){delete S.att[d][c][s.id];}}));persist();render();toast('تم حذف الطالب');}});},
+  pickFile(){$('#fileIn').click();},
+  impApply(){applyImport(ui.modal);},
+  tplDownload(){downloadTemplate();},
+  /* إعدادات */
+  schoolSave(){persist();renderHeader();toast('تم حفظ بيانات المدرسة');},
+  logoPick(){$('#logoIn').click();},
+  logoDel(){S.school.logo='';persist();render();},
+  clsAdd(){const el=$('#newCls'),n=el.value.trim().replace(/\s+/g,' ');if(!n){el.focus();return;}
+    if(classIdByName(n)){toast('يوجد فصل بهذا الاسم','err');return;}S.classes.push({id:uid(),name:n});persist();render();toast('تمت إضافة الفصل');},
+  clsEdit(t){const c=classById(t.dataset.id);openModal({type:'cls',id:c.id,name:c.name});},
+  clsSave(){const m=ui.modal,n=$('#clsName').value.trim().replace(/\s+/g,' ');if(!n){toast('اسم الفصل مطلوب','err');return;}
+    const ex=classIdByName(n);if(ex&&ex!==m.id){toast('يوجد فصل بهذا الاسم','err');return;}
+    classById(m.id).name=n;persist();closeModal();render();toast('تم تعديل اسم الفصل');},
+  clsDel(t){const c=classById(t.dataset.id),n=studentsOf(c.id).length;confirmBox({title:'حذف الفصل',text:'سيُحذف الفصل «'+c.name+'» وسجلات غيابه.'+(n?' الطلاب ('+n+') لن يُحذفوا وسيصبحون «بدون فصل» لتنقلهم إلى فصل آخر.':''),ok:'حذف الفصل',danger:true,cb:()=>{
+    S.students.forEach(s=>{if(s.classId===c.id)s.classId='';});S.classes=S.classes.filter(x=>x.id!==c.id);
+    Object.keys(S.att).forEach(d=>{delete S.att[d][c.id];if(!Object.keys(S.att[d]).length)delete S.att[d];});Object.keys(S.saved).forEach(d=>delete S.saved[d][c.id]);
+    persist();render();toast('تم حذف الفصل');}});},
+  insPh(t){const el=$('#tplText'),ph='{'+t.dataset.ph+'}',a=el.selectionStart==null?el.value.length:el.selectionStart,b=el.selectionEnd==null?a:el.selectionEnd;
+    el.value=el.value.slice(0,a)+ph+el.value.slice(b);el.focus();el.selectionStart=el.selectionEnd=a+ph.length;I.tpl(el);},
+  tplReset(){S.school.tpl=DEFAULT_TPL;persist();render();toast('تمت استعادة النص الافتراضي');},
+  bkExport(){downloadBlob(new Blob([JSON.stringify(S)],{type:'application/json'}),'نسخة-احتياطية-الغياب-'+fmt(new Date())+'.json');toast('تم تجهيز النسخة الاحتياطية');},
+  bkPick(){$('#bkIn').click();},
+  demoLoad(){confirmBox({title:'استعادة البيانات التجريبية',text:'سيتم استبدال كل البيانات الحالية ببيانات تجريبية جديدة.',ok:'استبدال',danger:true,cb:()=>{S=seed();persist();render();toast('تم تحميل البيانات التجريبية');}});},
+  clearAll(){confirmBox({title:'بدء بيانات فارغة',text:'سيتم حذف جميع الفصول والطلاب وسجلات الغياب. تبقى بيانات المدرسة. يُنصح بأخذ نسخة احتياطية أولاً.',ok:'حذف كل شيء',danger:true,cb:()=>{
+    S.classes=[];S.students=[];S.att={};S.saved={};S.sent={};S.school.demo=false;persist();render();toast('تم مسح البيانات');}});}
+};
+const C={
+  attDate(el){if(!el.value)return;ui.att.date=el.value;render();},
+  attClass(el){ui.att.classId=el.value;render();},
+  lgDate(el){if(el.value){ui.log.date=el.value;refreshLog();}},
+  lgDay(el){ui.log.day=el.value;refreshLog();},lgClass(el){ui.log.classId=el.value;refreshLog();},
+  lgPeriod(el){ui.log.period=el.value;refreshLog();},lgStatus(el){ui.log.status=el.value;refreshLog();},
+  lgAll(el){ui.log.all=el.checked;render();},
+  rpFrom(el){ui.rep.from=el.value;render();},rpTo(el){ui.rep.to=el.value;render();},
+  stClass(el){ui.stu.classId=el.value;$('#stuBody').innerHTML=stuBodyHTML();},
+  moveStu(el){const s=studentById(el.dataset.sid);if(s){s.classId=el.value;persist();toast('تم نقل الطالب إلى '+className(s.classId));$('#stuBody').innerHTML=stuBodyHTML();}},
+  school(el){const k=el.dataset.k;S.school[k]=k==='cc'?(el.value.replace(/\D/g,'')||'966'):el.value.trim();persist();renderHeader();},
+  impMode(el){if(el.checked)ui.modal.mode=el.value;},
+  impSchool(el){ui.modal.updSchool=el.checked;}
+};
+const I={
+  attQ(el){ui.att.q=el.value;refreshAttBody();},
+  lgQ(el){ui.log.q=el.value;refreshLog();},
+  stQ(el){ui.stu.q=el.value;$('#stuBody').innerHTML=stuBodyHTML();},
+  tpl(el){S.school.tpl=el.value;persist();const p=$('#tplPrev');if(p)p.textContent=buildMsg(S.students[0]||{name:'اسم الطالب'},defaultDay(),S.classes[0]?S.classes[0].id:'',[3]);}
+};
+function refreshLog(){const el=$('#logBody');if(el)el.innerHTML=logBodyHTML();}
+
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const fn=H[t.dataset.act];if(!fn)return;
+  if(t.tagName==='A'&&t.dataset.act!=='markSent')e.preventDefault();fn(t,e);});
+document.addEventListener('change',e=>{const el=e.target;const k=el.dataset&&el.dataset.chg;if(k&&C[k])C[k](el);
+  if(el.id==='fileIn'){const f=el.files[0];el.value='';handleFile(f);}
+  if(el.id==='logoIn'){const f=el.files[0];el.value='';if(f)shrinkLogo(f,u=>{S.school.logo=u;persist();render();toast('تم تحديث الشعار');});}
+  if(el.id==='bkIn'){const f=el.files[0];el.value='';if(!f)return;const fr=new FileReader();fr.onload=()=>{try{const o=JSON.parse(fr.result);if(!o||!o.school||!Array.isArray(o.classes)||!Array.isArray(o.students))throw 0;o.att=o.att||{};o.saved=o.saved||{};o.sent=o.sent||{};S=o;persist();render();toast('تمت استعادة النسخة الاحتياطية');}catch(x){toast('ملف النسخة الاحتياطية غير صالح','err');}};fr.readAsText(f);}});
+document.addEventListener('input',e=>{const k=e.target.dataset&&e.target.dataset.inp;if(k&&I[k])I[k](e.target);});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&ui.modal)closeModal();
+  if(e.key==='Enter'&&e.target.tagName==='INPUT'){
+    if(ui.modal&&e.target.closest('.modal')){const b=$('.mfoot [data-primary]');if(b){e.preventDefault();b.click();}}
+    else if(e.target.id==='newCls'){e.preventDefault();H.clsAdd();}}
+  if((e.key==='Enter'||e.key===' ')&&e.target.id==='dropzone'){e.preventDefault();H.pickFile();}});
+document.addEventListener('dragover',e=>{const d=e.target.closest&&e.target.closest('#dropzone');if(d){e.preventDefault();d.classList.add('over');}});
+document.addEventListener('dragleave',e=>{const d=e.target.closest&&e.target.closest('#dropzone');if(d)d.classList.remove('over');});
+document.addEventListener('drop',e=>{const d=e.target.closest&&e.target.closest('#dropzone');e.preventDefault();if(d){d.classList.remove('over');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0]);}});
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(VIEWS[v]&&v!==ui.view){ui.view=v;render();}});
+
+(function init(){const v=location.hash.slice(1);if(VIEWS[v])ui.view=v;render();})();
+})();
+</script>
+</body>
+</html>
